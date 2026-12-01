@@ -1452,6 +1452,9 @@
           '<div class="import-status" id="importStatus">PDFを選択してください。画像PDFの場合はOCRで読み取るため少し時間がかかります。</div>' +
           '<div class="import-result hidden" id="importResult">' +
             '<div class="import-summary" id="importSummary"></div>' +
+            '<div class="import-status" id="contractPartyStatus" role="status"></div>' +
+            '<button class="mini-button hidden" id="contractPartyRetry" type="button" onclick="retryContractPartyLookup()">実績管理から再取得</button>' +
+            '<label class="hidden" id="contractPartyChoices">実績管理の候補を選択 <select id="contractPartySelect"></select></label>' +
             '<label style="display:block;margin:16px 0;font-weight:700;">月額保守・クラウド管理費（税抜・円／月）<input id="contractMonthlyFee" type="number" min="0" step="1" style="display:block;margin-top:8px;padding:10px;width:240px;max-width:100%;" oninput="updateContractMonthlyFee(this)"></label>' +
             '<p class="edit-hint">✏️ 読み取り結果は契約書内を直接クリックして修正できます</p>' +
             '<div id="contractDocument" class="contract" contenteditable="true" spellcheck="false"></div>' +
@@ -1471,6 +1474,142 @@
     if (!el) return;
     el.textContent = message;
     el.className = "import-status" + (kind ? " " + kind : "");
+  }
+
+  var activeContractPartyLookup;
+
+  function openContractPartyLookup() {
+    if (activeContractPartyLookup) activeContractPartyLookup.stop();
+    var origin = new URL(PERFORMANCE_APP_URL).origin;
+    var requestId = crypto.randomUUID();
+    var popup;
+    var timer;
+    var company;
+    var ready = false;
+    var resolve;
+    var result = new Promise(function(done) { resolve = done; });
+    function finish(response) {
+      clearTimeout(timer);
+      window.removeEventListener("message", readMessage);
+      if (popup && !popup.closed) popup.close();
+      resolve(response);
+    }
+    function sendName() {
+      if (!ready || !company || !popup || popup.closed) return;
+      var name = company;
+      company = "";
+      clearTimeout(timer);
+      timer = setTimeout(function() { finish({ status: "timeout" }); }, 15000);
+      popup.postMessage({ type: "nsl-contract-party-lookup", requestId: requestId, company: name }, origin);
+    }
+    function readMessage(event) {
+      var data = event.data;
+      if (event.origin !== origin || event.source !== popup || data?.requestId !== requestId) return;
+      if (data.type === "nsl-contract-party-ready") {
+        ready = true;
+        sendName();
+      } else if (data.type === "nsl-contract-party-result") {
+        finish(data);
+      }
+    }
+    window.addEventListener("message", readMessage);
+    popup = window.open(origin + "/contract-customer-link.html#" + requestId, "_blank", "popup,width=460,height=280");
+    if (popup) timer = setTimeout(function() { finish({ status: "timeout" }); }, 120000);
+    else finish({ status: "blocked" });
+    activeContractPartyLookup = {
+      result: result,
+      send: function(name) {
+        company = String(name || "").trim();
+        if (!company) finish({ status: "no-company" });
+        else if (!popup || popup.closed) finish({ status: "blocked" });
+        else sendName();
+      },
+      stop: function() { finish({ status: "cancelled" }); }
+    };
+    return activeContractPartyLookup;
+  }
+
+  function applyContractParty(candidate, fields) {
+    var missing = [];
+    var kept = false;
+    fields.forEach(function(field) {
+      var value = candidate[field.key];
+      if (typeof value !== "string" || !value.trim()) {
+        if (field.label) missing.push(field.label);
+        return;
+      }
+      if (field.node.textContent !== field.original) {
+        kept = true;
+        return;
+      }
+      field.node.textContent = value;
+    });
+    var company = document.getElementById("contractPartyCompany").textContent.trim();
+    if (company) state.contractFileName = company + "_契約書_" + state.orderNo + ".pdf";
+    document.getElementById("contractPartyStatus").textContent = "実績管理 No." + candidate.no + " の登録情報を反映しました。" +
+      (missing.length ? missing.join("・") + "は未登録です。契約書内で入力してください。" : "") +
+      (kept ? "手入力済みの項目はそのままです。" : "");
+  }
+
+  async function syncContractParty(lookup, draft) {
+    var status = document.getElementById("contractPartyStatus");
+    var retry = document.getElementById("contractPartyRetry");
+    var choices = document.getElementById("contractPartyChoices");
+    var select = document.getElementById("contractPartySelect");
+    var fields = [
+      { id: "contractPartyHeading", key: "company" },
+      { id: "contractPartyAddress", key: "address", label: "所在地" },
+      { id: "contractPartyCompany", key: "company", label: "会社名" },
+      { id: "contractPartyRepresentative", key: "representative", label: "代表者名" }
+    ].map(function(field) {
+      field.node = document.getElementById(field.id);
+      field.original = field.node.textContent;
+      return field;
+    });
+    status.textContent = "実績管理アプリの登録情報を照会しています。";
+    retry.classList.add("hidden");
+    choices.classList.add("hidden");
+    select.replaceChildren();
+    lookup.send(draft.contractLookupName);
+    var response = await lookup.result;
+    if (state !== draft || activeContractPartyLookup !== lookup || response.status === "cancelled") return;
+    if (response.status !== "ok") {
+      var messages = {
+        login: "実績管理アプリに管理者としてログインし、再取得してください。",
+        blocked: "照会画面を開けませんでした。「実績管理から再取得」を押してください。",
+        "no-company": "PDFの宛名を読み取れませんでした。契約書内で入力してください。"
+      };
+      status.textContent = messages[response.status] || "実績管理アプリとの連携を確認できませんでした。再取得してください。";
+      if (response.status !== "no-company") retry.classList.remove("hidden");
+      return;
+    }
+    var candidates = response.candidates;
+    if (!Array.isArray(candidates) || !candidates.length) {
+      status.textContent = "実績管理に「" + draft.contractLookupName + "」の登録が見つかりませんでした。契約書内で入力できます。";
+      retry.classList.remove("hidden");
+      return;
+    }
+    if (candidates.length === 1) {
+      applyContractParty(candidates[0], fields);
+      return;
+    }
+    status.textContent = "同じ会社名で登録情報が異なる案件があります。使用する案件を選択してください。";
+    select.appendChild(new Option("案件を選択", ""));
+    candidates.forEach(function(candidate, index) {
+      select.appendChild(new Option("No." + candidate.no + " " + candidate.company + " / " +
+        (candidate.representative || "代表者未登録") + " / " + (candidate.address || "所在地未登録"), String(index)));
+    });
+    select.onchange = function() {
+      if (state !== draft || activeContractPartyLookup !== lookup || select.value === "") return;
+      applyContractParty(candidates[Number(select.value)], fields);
+      choices.classList.add("hidden");
+      retry.classList.remove("hidden");
+    };
+    choices.classList.remove("hidden");
+  }
+
+  function retryContractPartyLookup() {
+    if (state.fromEstimatePdf) void syncContractParty(openContractPartyLookup(), state);
   }
 
   function pdfItemsToLines(items) {
@@ -1644,10 +1783,12 @@
       return;
     }
     input.disabled = true;
+    var partyLookup = openContractPartyLookup();
     setImportStatus("見積書PDFを読み取っています…", "busy");
     try {
       var text = await extractTextFromPdf(file);
       state = parseEstimateText(text, file.name);
+      state.contractLookupName = state.company || state.name;
       state.addressee = state.company ? state.company + " 御中" : state.name + " 様";
       state.fileName = file.name;
       state.contractFileName = (state.company || state.name).replace(/【|】/g, "") + "_契約書_" + state.orderNo + ".pdf";
@@ -1656,9 +1797,11 @@
       document.getElementById("importSummary").textContent = "読取結果：" + (state.company || state.name) + " / " + state.orderNo +
         " / 制作費 " + yen(state.subtotal) + "（税抜） / 月額保守料 " + yen(state.monthlySubtotal) + "（税抜）";
       result.classList.remove("hidden");
+      void syncContractParty(partyLookup, state);
       setImportStatus("契約書を自動作成しました。内容を確認してPDFを保管してください。", "done");
       result.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
+      partyLookup.stop();
       setImportStatus(e && /^(制作費|月額保守料)/.test(e.message) ? e.message :
         "読み取りに失敗しました。別のPDFを選ぶか、PDFを開いて印刷し直してからお試しください。", "error");
     } finally {
@@ -1896,12 +2039,13 @@
       return "<h3>" + clause[0] + "</h3><p>" + clause[1] + "</p>";
     }).join("");
     return '<div class="contract-title">アプリ開発・AI サブスクリプションサービス契約書</div>' +
-      '<p><b>' + escapeHtml(customer) + '</b>（以下「甲」という。）と、NSL相談所（以下「乙」という。）は、システム開発、利用及び保守に関し、次のとおり契約（以下「本契約」という。）を締結する。</p>' +
+      '<p><b id="contractPartyHeading">' + escapeHtml(customer) + '</b>（以下「甲」という。）と、NSL相談所（以下「乙」という。）は、システム開発、利用及び保守に関し、次のとおり契約（以下「本契約」という。）を締結する。</p>' +
       articleHtml +
       '<p>本契約締結の証として、本書を2通作成し、甲乙記名押印のうえ各1通を保有する。電子契約により締結する場合は、電子署名が付された電磁的記録をもって本書と同等の効力を有する。</p>' +
       '<div class="contract-signatures"><p>契約締結日　' + escapeHtml(japaneseDate()) + '</p><br>' +
-      '<p><b>甲（利用者）</b></p><p>所在地：' + escapeHtml(state.address || "　　　　　　　　　　　　　　　　") + '</p>' +
-      '<p>会社名：' + escapeHtml(state.company || state.name) + '</p><p>代表者名：' + escapeHtml(state.name) + '　　　　　　　　　印</p><br>' +
+      '<p><b>甲（利用者）</b></p><p>所在地：<span id="contractPartyAddress">' + escapeHtml(state.address || "　　　　　　　　　　　　　　　　") + '</span></p>' +
+      '<p>会社名：<span id="contractPartyCompany">' + escapeHtml(state.company || state.name) + '</span></p>' +
+      '<p>代表者名：<span id="contractPartyRepresentative">' + escapeHtml(state.fromEstimatePdf ? "" : state.name) + '</span>　　　　　　　　　印</p><br>' +
       '<p><b>乙（開発者）</b></p><p>所在地：〒323-0807 栃木県小山市城東7-6-11</p><p>屋号：NSL相談所（Next Sales Lab）</p><p>代表者：浅野 隆史　　　　　　　　　印</p></div>' +
       '<div class="contract-appendix"><h2>別紙　サービス内容・料金表</h2>' +
       '<table><tr><th>アプリ名称</th><td>' + escapeHtml(appName) + '</td></tr>' +
