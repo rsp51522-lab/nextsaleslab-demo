@@ -1521,42 +1521,96 @@
     return ocrText.join("\n");
   }
 
+  var QUOTE_YEN = "(\\d{1,3}(?:\\s*,\\s*\\d{3})+|\\d+)(?![\\d,])";
+
+  function readQuoteAmount(text, label) {
+    var match = text.match(new RegExp(label.source + "\\s*[:：]?\\s*[−-]?\\s*[¥￥]?\\s*" + QUOTE_YEN));
+    return match ? parseMoney(match[1]) : null;
+  }
+
+  function readQuoteTotals(net, tax, gross, detailNet, discount, label) {
+    if (net === null) {
+      net = gross === null ? detailNet : tax === null ? Math.round(gross / (1 + TAX_RATE)) : gross - tax;
+    }
+    if (net === null) throw new Error(label + "の金額を読み取れませんでした。PDFの金額欄を確認してください。");
+    if (gross !== null && tax !== null && net + tax - discount === gross) net -= discount;
+    tax = tax === null ? (gross === null ? calcTax(net) : gross - net) : tax;
+    if (net < 0 || tax < 0 || (gross !== null && net + tax !== gross)) {
+      throw new Error(label + "の小計・消費税・合計が一致しません。PDFの金額欄を確認してください。");
+    }
+    return { net: net, tax: tax, gross: net + tax };
+  }
+
+  function readQuoteItems(initial, monthly, separateBilling) {
+    var rowPattern = new RegExp("^(.*?)\\s*(ID|枚|件|時間|式|セット|月|人|個|台|回|ファイル|ページ)\\s+(\\d+)\\s+¥?\\s*" +
+      QUOTE_YEN + "\\s+¥?\\s*" + QUOTE_YEN + "\\s*$", "i");
+    var monthlyPattern = new RegExp("^\\s*(月\\s*額\\s*保\\s*守\\s*料\\s*\\([^)]*\\))\\s+(\\d+)\\s+¥?\\s*" +
+      QUOTE_YEN + "\\s*/\\s*月\\s+¥?\\s*" + QUOTE_YEN + "\\s*/\\s*月");
+    var lines = initial.split("\n");
+    var canBeName = function(line) {
+      return line && !/小\s*計|消\s*費\s*税|割\s*引|合\s*計|商品名|単価|数量|¥|^\s*[数量]\s*$/.test(line);
+    };
+    var items = [];
+    lines.forEach(function(line, index) {
+      if (!canBeName(line.replace(/¥/g, ""))) return;
+      var match = line.match(rowPattern);
+      if (!match) return;
+      var name = match[1].trim();
+      if (!name && canBeName(lines[index - 1])) name = lines[index - 1].trim();
+      if (!name) return;
+      var openings = (name.match(/\(/g) || []).length;
+      var closings = (name.match(/\)/g) || []).length;
+      if (openings > closings && canBeName(lines[index + 1]) && /\)\s*$/.test(lines[index + 1])) {
+        name += lines[index + 1].trim();
+      }
+      name = name.replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu, "$1");
+      items.push({ name: name, billing: separateBilling ? "one-time" : undefined, unit: match[2], qty: Number(match[3]),
+        unitEx: parseMoney(match[4]), subtotalEx: parseMoney(match[5]), tax: calcTax(parseMoney(match[5])) });
+    });
+    monthly.split("\n").forEach(function(line) {
+      var match = line.match(monthlyPattern);
+      if (match && !/税\s*(込|抜)/.test(match[1])) {
+        items.push({ name: match[1], billing: "monthly", unit: "件", qty: Number(match[2]), unitEx: parseMoney(match[3]),
+          subtotalEx: parseMoney(match[4]), tax: calcTax(parseMoney(match[4])) });
+      }
+    });
+    return items;
+  }
+
   function parseEstimateText(text, originalName) {
-    var normalized = String(text || "").replace(/￥/g, "¥").replace(/[，]/g, ",");
+    var normalized = String(text || "").normalize("NFKC").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").replace(/￥/g, "¥");
     var customerMatch = normalized.match(/^\s*([^\n]{1,60}?)\s*(御中|様)\s*$/m) || normalized.match(/([^\n]{1,50}?)\s+(御中|様)/);
     var customer = customerMatch ? customerMatch[1].trim() : originalName.replace(/_?御?見積書.*$/i, "").replace(/御中|様/g, "");
     var isCompany = customerMatch && customerMatch[2] === "御中";
     var orderMatch = normalized.match(/(?:注文番号|見積番号)\s*[:：]?\s*(NSL[-－][A-Za-z0-9-]+)/i) || normalized.match(/NSL[-－]\d{6,}(?:-\d+)?/i);
-    var subtotalMatch = normalized.match(/小計(?:（税抜）)?\s*¥?\s*([\d,]+)/);
-    var taxMatch = normalized.match(/消費税(?:（10%）)?\s*¥?\s*([\d,]+)/);
-    var totalMatches = Array.from(normalized.matchAll(/(?:初期費用合計|合計\s*[（(]税込[）)]|合計金額|お見積金額)[^\d\n]*([\d,]+)/g));
-    var monthlyMatch = normalized.match(/月額小計（税抜）\s*¥?\s*([\d,]+)/);
-    var monthlySubtotal = monthlyMatch ? parseMoney(monthlyMatch[1]) : 0;
-    var discountMatch = normalized.match(/割引（税抜）\s*[-－]?\s*¥?\s*([\d,]+)/);
-    var discount = discountMatch ? parseMoney(discountMatch[1]) : 0;
-    var separateBilling = /制作・サービス項目[（(](?:初期費用|制作費用)[）)]/.test(normalized);
-    var subtotal = subtotalMatch ? parseMoney(subtotalMatch[1]) : 0;
-    var tax = taxMatch ? parseMoney(taxMatch[1]) : 0;
-    var total = totalMatches.length ? parseMoney(totalMatches[totalMatches.length - 1][1]) : subtotal + tax;
-    if (!subtotal && total) subtotal = Math.round(total / 1.1);
-    if (!tax && total) tax = total - subtotal;
-    var items = [];
-    normalized.split(/\n/).forEach(function(line) {
-      if (/商品名|小計|消費税|割引|合計金額/.test(line)) return;
-      var match = line.match(/^\s*(.+?)\s+(ID|枚|件|時間|式|セット|月)\s+(\d+)\s+¥?\s*([\d,]+)\s+¥?\s*([\d,]+)\s*$/i);
-      if (match) {
-        items.push({ name: match[1].trim(), billing: separateBilling ? "one-time" : undefined, unit: match[2], qty: Number(match[3]), unitEx: parseMoney(match[4]), subtotalEx: parseMoney(match[5]), tax: calcTax(parseMoney(match[5])) });
-      }
-      var monthlyRow = line.match(/^\s*(月額保守料（.+?）)\s+(\d+)\s+¥?\s*([\d,]+)\s*\/月\s+¥?\s*([\d,]+)\s*\/月\s*$/);
-      if (monthlyRow) {
-        items.push({ name: monthlyRow[1], billing: "monthly", unit: "件", qty: Number(monthlyRow[2]), unitEx: parseMoney(monthlyRow[3]), subtotalEx: parseMoney(monthlyRow[4]), tax: calcTax(parseMoney(monthlyRow[4])) });
-      }
-    });
-    if (!items.some(function(item) { return !isMonthlyItem(item); }) && (subtotal > 0 || !items.length)) {
-      items.push({ name: "見積書記載のアプリ開発・サービス一式", billing: "one-time", unit: "式", qty: 1, unitEx: subtotal + discount, subtotalEx: subtotal + discount, tax: tax });
+    var monthlyStart = normalized.search(/^[^\S\n]*(?:月\s*額\s*保\s*守\s*料(?=[^\S\n]*$)|保\s*守\s*プラン\s*(?=数\s*量|月\s*額)|月\s*額\s*(?:小\s*計|消\s*費\s*税|合\s*計|保\s*守\s*料\s*\(\s*税))/m);
+    var initial = monthlyStart < 0 ? normalized : normalized.slice(0, monthlyStart);
+    var monthly = monthlyStart < 0 ? "" : normalized.slice(monthlyStart);
+    var separateBilling = Boolean(monthly) || /制作・サービス項\s*目\s*\(\s*(?:初期費用|制作費\s*用)\s*\)/.test(initial);
+    var hasInitialSection = /制作・サービス項\s*目|制作費\s*用|初期費\s*用/.test(initial);
+    var items = readQuoteItems(initial, monthly, separateBilling);
+    var initialItems = items.filter(function(item) { return !isMonthlyItem(item); });
+    var monthlyItems = items.filter(isMonthlyItem);
+    var discount = readQuoteAmount(initial, /(?:^|\n)[^\S\n]*割\s*引\s*(?:\(税抜\))?/) ?? 0;
+    var initialNet = readQuoteAmount(initial, /(?:^|\n)[^\S\n]*(?:初期費用|制作費用)?\s*(?:小\s*計\s*(?:\(\s*税\s*抜\s*\))?|合\s*計\s*\(\s*税\s*抜\s*\))/);
+    var initialTax = readQuoteAmount(initial, /(?:^|\n)[^\S\n]*消\s*費\s*税\s*(?:\(\s*\d+(?:\.\d+)?%\s*\))?/);
+    var initialGross = readQuoteAmount(initial, /(?:^|\n)[^\S\n]*(?:初期費用合計|合\s*計\s*\(\s*税\s*込\s*\)|合計金額|お見積金額)\s*(?:\(税込\))?/);
+    var monthlyNet = readQuoteAmount(monthly, /月\s*額\s*(?:小\s*計|保\s*守\s*料|合\s*計)\s*\(\s*税\s*抜\s*\)/);
+    var monthlyTax = readQuoteAmount(monthly, /(?:^|\n)[^\S\n]*(?:月\s*額\s*)?消\s*費\s*税\s*(?:\(\s*\d+(?:\.\d+)?%\s*\))?/);
+    var monthlyGross = readQuoteAmount(monthly, /月\s*額\s*(?:保\s*守\s*料|合\s*計)\s*\(\s*税\s*込\s*\)/);
+    var maintenance = readQuoteTotals(monthlyNet, monthlyTax, monthlyGross,
+      monthlyItems.length ? monthlyItems.reduce(function(sum, item) { return sum + item.subtotalEx; }, 0) : monthly ? null : 0,
+      0, "月額保守料");
+    var production = readQuoteTotals(initialNet, initialTax, initialGross,
+      initialItems.length ? initialItems.reduce(function(sum, item) { return sum + item.subtotalEx; }, 0) - discount
+        : maintenance.net > 0 && !hasInitialSection ? 0 : null, discount, "制作費");
+    if (!initialItems.length && production.net > 0) {
+      items.push({ name: "見積書記載のアプリ開発・サービス一式", billing: "one-time", unit: "式", qty: 1,
+        unitEx: production.net + discount, subtotalEx: production.net + discount, tax: production.tax });
     }
-    if (monthlySubtotal && !items.some(isMonthlyItem)) {
-      items.push({ name: "月額保守料（見積書記載）", billing: "monthly", unit: "件", qty: 1, unitEx: monthlySubtotal, subtotalEx: monthlySubtotal, tax: calcTax(monthlySubtotal) });
+    if (maintenance.net > 0 && !monthlyItems.length) {
+      items.push({ name: "月額保守料（見積書記載）", billing: "monthly", unit: "件", qty: 1,
+        unitEx: maintenance.net, subtotalEx: maintenance.net, tax: maintenance.tax });
     }
     return {
       ctype: isCompany ? "法人" : "個人",
@@ -1566,13 +1620,14 @@
       email: "",
       payment: "銀行振込",
       items: items,
-      subtotal: subtotal,
-      tax: tax,
+      subtotal: production.net,
+      tax: production.tax,
       discount: discount,
-      total: total || subtotal + tax,
-      monthlySubtotal: monthlySubtotal,
-      monthlyTax: calcTax(monthlySubtotal),
-      monthlyTotal: monthlySubtotal + calcTax(monthlySubtotal),
+      total: production.gross,
+      monthlySubtotal: maintenance.net,
+      monthlyTax: maintenance.tax,
+      monthlyTotal: maintenance.gross,
+      fromEstimatePdf: true,
       orderNo: orderMatch ? (orderMatch[1] || orderMatch[0]).replace(/－/g, "-") : "NSL-" + nowStamp(),
       customerNo: customerNoStamp()
     };
@@ -1580,10 +1635,15 @@
 
   async function importEstimatePdf(file) {
     if (!file) return;
+    var input = document.getElementById("estimatePdfInput");
+    var result = document.getElementById("importResult");
+    result.classList.add("hidden");
     if (file.type && file.type !== "application/pdf") {
+      input.value = "";
       setImportStatus("PDFファイルを選択してください。", "error");
       return;
     }
+    input.disabled = true;
     setImportStatus("見積書PDFを読み取っています…", "busy");
     try {
       var text = await extractTextFromPdf(file);
@@ -1593,12 +1653,17 @@
       state.contractFileName = (state.company || state.name).replace(/【|】/g, "") + "_契約書_" + state.orderNo + ".pdf";
       document.getElementById("contractDocument").innerHTML = buildContractBodyHtml();
       document.getElementById("contractMonthlyFee").value = getContractAmounts().monthly;
-      document.getElementById("importSummary").textContent = "読取結果：" + (state.company || state.name) + " / " + state.orderNo + " / " + yen(state.total) + "（税込）";
-      document.getElementById("importResult").classList.remove("hidden");
+      document.getElementById("importSummary").textContent = "読取結果：" + (state.company || state.name) + " / " + state.orderNo +
+        " / 制作費 " + yen(state.subtotal) + "（税抜） / 月額保守料 " + yen(state.monthlySubtotal) + "（税抜）";
+      result.classList.remove("hidden");
       setImportStatus("契約書を自動作成しました。内容を確認してPDFを保管してください。", "done");
-      document.getElementById("importResult").scrollIntoView({ behavior: "smooth", block: "start" });
+      result.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
-      setImportStatus("読み取りに失敗しました。別のPDFを選ぶか、PDFを開いて印刷し直してからお試しください。", "error");
+      setImportStatus(e && /^(制作費|月額保守料)/.test(e.message) ? e.message :
+        "読み取りに失敗しました。別のPDFを選ぶか、PDFを開いて印刷し直してからお試しください。", "error");
+    } finally {
+      input.value = "";
+      input.disabled = false;
     }
   }
 
@@ -1785,6 +1850,12 @@
       else development += item.subtotalEx;
     });
     var remainingDiscount = state.discount || 0;
+    if (state.fromEstimatePdf) {
+      var initialBeforeDiscount = state.subtotal + remainingDiscount;
+      setup = Math.min(setup, initialBeforeDiscount);
+      development = initialBeforeDiscount - setup;
+      monthly = state.monthlySubtotal;
+    }
     var applied = Math.min(development, remainingDiscount);
     development -= applied;
     remainingDiscount -= applied;
