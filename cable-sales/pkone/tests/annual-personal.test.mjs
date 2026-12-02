@@ -53,6 +53,6 @@ test('current monthly personal sales use the summary net amount without double c
  const ctx=vm.createContext({Number,Object,String,Error,repName:context.repName,value:(map,ref)=>Number(map?.[ref])||0});
  vm.runInContext(data+';this.read=confirmedData;',ctx);
  const s={B59:'浅野',C59:240,D59:300,F59:60,B60:'小林',C60:0,D60:0,F60:0};
- const d=ctx.read({sheets:{実績:{map:s},栃木キャン:{map:{}},栃木PK:{map:{}}}});
- assert.equal(d.repNetSales.浅野,240);assert.equal(d.repSales.浅野,300);assert.equal(d.repNetSales.小林,0);
+ const d=ctx.read({sheets:{実績:{map:s},栃木キャン:{map:{}},栃木PK:{map:{C180:'合計',J180:99999}}}});
+ assert.equal(d.repNetSales.浅野,240);assert.equal(d.repSales.浅野,300);assert.equal(d.repNetSales.小林,0);assert.equal(d.repSales.合計,undefined);
 });

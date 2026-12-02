@@ -80,7 +80,7 @@ function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Erro
  if(!cancelSheet||!pk)throw Error('確定ファイルに栃木キャンまたは栃木PKがありません。');
  const repCancel={};for(let r=61;r<=65;r++)if(['浅野','小林','西沢','遠藤'].includes(repName(cancelSheet[`B${r}`])))repCancel[repName(cancelSheet[`B${r}`])]={fresh:value(cancelSheet,`G${r}`),sales:value(cancelSheet,`H${r}`)};
  if(Object.values(repCancel).reduce((a,x)=>a+x.sales,0)!==sales.cancel)throw Error('キャンセル担当別の合計が一致しません。');
- const repSales={};for(let r=180;r<=183;r++)if(pk[`C${r}`])repSales[repName(pk[`C${r}`])]=value(pk,`J${r}`);
+ const repSales={};for(let r=180;r<=183;r++){const name=repName(pk[`C${r}`]);if(['浅野','小林','西沢','遠藤'].includes(name))repSales[name]=value(pk,`J${r}`);}
  const repNetSales={};for(let r=59;r<=62;r++){
   const name=repName(s[`B${r}`]);if(!['浅野','小林','西沢','遠藤'].includes(name))continue;
   const net=s[`C${r}`],gross=s[`D${r}`];
