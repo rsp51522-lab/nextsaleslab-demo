@@ -11,8 +11,16 @@ for(let y=2026;y<=Math.max(2028,new Date().getFullYear()+1);y++)year.add(new Opt
 let db,loaded=false,revision=0,storedSummaries={},detailAvailable=false;
 function storageKey(kind,n=Number(month.value),y=Number(year.value)){return `${y}:${n}:${kind}`;}
 function openStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open('pkone-monthly-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('items');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-function readItem(key){return new Promise((resolve,reject)=>{const req=db.transaction('items','readonly').objectStore('items').get(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-function writeItem(key,value){return new Promise((resolve,reject)=>{const tx=db.transaction('items','readwrite');tx.objectStore('items').put(value,key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('保存が中断されました。'));});}
+function readItem(key){return new Promise((resolve,reject)=>{const req=db.transaction('items','readonly').objectStore('items').get(key);req.onsuccess=()=>{const item=req.result;resolve(item?.kind==='pkone-file-bytes-v1'?new File([item.data],item.name,{type:item.type,lastModified:item.lastModified}):item);};req.onerror=()=>reject(req.error);});}
+async function fileBytes(file){
+ try{return await file.arrayBuffer();}
+ catch(error){if(error.name==='NotFoundError'||error.name==='NotReadableError')throw Error(`「${file.name}」の保存内容を読み直せません。目次の「ファイルを選択」から同じファイルをもう一度選んでください。`);throw error;}
+}
+async function writeItem(key,value){
+ // Safari can lose the backing file of a persisted File. Store owned bytes instead.
+ const item=value instanceof Blob?{kind:'pkone-file-bytes-v1',name:value.name||'年間ファイル.xlsx',type:value.type,lastModified:value.lastModified||Date.now(),data:await fileBytes(value)}:value;
+ return new Promise((resolve,reject)=>{const tx=db.transaction('items','readwrite');tx.objectStore('items').put(item,key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('保存が中断されました。'));});
+}
 function deleteItem(key){return new Promise((resolve,reject)=>{const tx=db.transaction('items','readwrite');tx.objectStore('items').delete(key);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('削除が中断されました。'));});}
 function fileLabel(key){$(`#${key}-name`).textContent=files[key]?.name||'未選択';}
 async function loadSelection(){
@@ -30,7 +38,7 @@ function monthCol(n,base){return String.fromCharCode(base+[6,7,8,9,10,11,12,1,2,
 function value(map,ref){return Number(map[ref])||0;}
 function repName(name){const raw=String(name||'').replace(/\s+/g,'');return ['浅野','小林','西沢','遠藤'].find(n=>raw===n||raw.startsWith(n)&&/^[ァ-ヶーぁ-ゖ]+$/.test(raw.slice(n.length)))||raw;}
 async function loadBook(file){
- const zip=await JSZip.loadAsync(await file.arrayBuffer());
+ const zip=await JSZip.loadAsync(await fileBytes(file));
  const book=xml(await zip.file('xl/workbook.xml').async('string'));
  const rel=xml(await zip.file('xl/_rels/workbook.xml.rels').async('string'));
  const relMap=Object.fromEntries([...rel.getElementsByTagName('Relationship')].map(x=>[x.getAttribute('Id'),x.getAttribute('Target')]));
@@ -228,7 +236,7 @@ async function syncAnnual(){
   }
   const [sf,cf]=await Promise.all([readItem(storageKey('sales',m,y)),readItem(storageKey('confirmed',m,y))]);
   if(!sf||!cf)continue;
-  const sales=salesData(parseXls(await sf.arrayBuffer())),confirmed=confirmedData(await loadBook(cf));
+  const sales=salesData(parseXls(await fileBytes(sf))),confirmed=confirmedData(await loadBook(cf));
   if(sales.sourceMonth!==m)throw Error(`${m}月の営業実績表は${sales.sourceMonth}月のデータです。選択した月を確認してください。`);
   output=await updateAnnual(book,confirmed,sales,m);count++;
  }
@@ -248,7 +256,7 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
   renderProgress(annual,null,n);
   $('#result').hidden=false;status.textContent=`${files.annual.name}は保存済みです。年間ファイルの入力済み月を表示中です。`;status.className='notice ok';showView();$('#save').disabled=false;return;
  }
- const sales=salesData(parseXls(await files.sales.arrayBuffer()));
+ const sales=salesData(parseXls(await fileBytes(files.sales)));
  const confirmed=await loadBook(files.confirmed);
  const d=confirmedData(confirmed);if(id!==revision)return;
  const summary={overall:d.overall,sales:d.sales.total,maintenance:d.m.total,fresh:d.counts.result};
@@ -288,11 +296,12 @@ $('#save').onclick=async()=>{const status=$('#status');try{
  status.textContent=count?`${count}か月分を反映した年間ファイルを保存し、ダウンロードしました。`:'保存済みの年間ファイルをダウンロードしました。';status.className='notice ok';
  }catch(e){status.textContent=e.message;status.className='notice error';}finally{$('#save').disabled=false;}};
 for(const key of Object.keys(files))$(`#${key}`).addEventListener('change',async e=>{
- const picked=e.target.files[0];if(!picked||!db)return;
+ let picked=e.target.files[0];if(!picked||!db)return;
  const y=Number(year.value),n=Number(month.value);year.disabled=true;month.disabled=true;$('#save').disabled=true;
  const status=$('#status');status.textContent=`${picked.name}を確認して保存中…`;status.className='notice';
  try{
-  if(key==='sales'){const parsed=salesData(parseXls(await picked.arrayBuffer()));if(parsed.sourceMonth!==n)throw Error(`この営業実績表は${parsed.sourceMonth}月です。画面右上で${parsed.sourceMonth}月を選んでください。`);}
+  picked=new File([await fileBytes(picked)],picked.name,{type:picked.type,lastModified:picked.lastModified});
+  if(key==='sales'){const parsed=salesData(parseXls(await fileBytes(picked)));if(parsed.sourceMonth!==n)throw Error(`この営業実績表は${parsed.sourceMonth}月です。画面右上で${parsed.sourceMonth}月を選んでください。`);}
   else if(key==='confirmed')confirmedData(await loadBook(picked));
   else {const book=await loadBook(picked);if(!book.sheets['部署売上']||!book.sheets['営業']||!book.sheets['メンテ'])throw Error('年間ファイルに「部署売上」「営業」「メンテ」がありません。');}
   await writeItem(key==='annual'?`${y}:annual`:storageKey(key,n,y),picked);
