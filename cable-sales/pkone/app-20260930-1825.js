@@ -30,7 +30,7 @@ async function loadSelection(){
  [files.sales,files.confirmed]=entries;files.annual=annual||null;
  for(const k of Object.keys(files)){fileLabel(k);$(`#${k}`).value='';}
  storedSummaries={};for(const m of fiscalMonths){const d=await readItem(storageKey('summary',m,y));if(d)storedSummaries[m]=d;}
- if(id!==revision)return;loaded=true;render();
+ if(id!==revision)return;loaded=true;await render();
 }
 async function initialize(){try{db=await openStore();const selected=await readItem('selection');year.value=String(selected?.year||2026);month.value=String(selected?.month||9);await loadSelection();}catch(e){console.error(e);$('#status').textContent='ブラウザ内の保管領域を開けません。設定を確認してください。';$('#status').className='notice error';}}
 
@@ -81,6 +81,12 @@ function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Erro
  const repCancel={};for(let r=61;r<=65;r++)if(['浅野','小林','西沢','遠藤'].includes(repName(cancelSheet[`B${r}`])))repCancel[repName(cancelSheet[`B${r}`])]={fresh:value(cancelSheet,`G${r}`),sales:value(cancelSheet,`H${r}`)};
  if(Object.values(repCancel).reduce((a,x)=>a+x.sales,0)!==sales.cancel)throw Error('キャンセル担当別の合計が一致しません。');
  const repSales={};for(let r=180;r<=183;r++)if(pk[`C${r}`])repSales[repName(pk[`C${r}`])]=value(pk,`J${r}`);
+ const repNetSales={};for(let r=59;r<=62;r++){
+  const name=repName(s[`B${r}`]);if(!['浅野','小林','西沢','遠藤'].includes(name))continue;
+  const net=s[`C${r}`],gross=s[`D${r}`];
+  if(net!==undefined&&String(net).trim()!==''&&Number.isFinite(Number(net)))repNetSales[name]=Number(net);
+  if(gross!==undefined&&String(gross).trim()!==''&&Number.isFinite(Number(gross)))repSales[name]=Number(gross)+value(s,`E${r}`);
+ }
  const repCounts={};let repCountsError='';
  const cancelColumn=['I','K'].find(col=>String(s[`${col}57`]||'').replace(/\s+/g,'').startsWith('キャン'));
  try{
@@ -95,7 +101,7 @@ function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Erro
  }
  if(!Object.keys(repCounts).length||Object.values(repCounts).reduce((sum,x)=>sum+x.fresh,0)!==counts.gain||Object.values(repCounts).reduce((sum,x)=>sum+x.result,0)!==counts.result||Object.values(repCounts).reduce((sum,x)=>sum+x.cancel,0)!==counts.cancel)throw Error('確定ファイルの担当者別真水と合計が一致しません。');
  }catch(error){repCountsError=error.message;}
- return {sales,m,counts,overall:g('D9'),repCancel,repSales,repCounts,repCountsError};
+ return {sales,m,counts,overall:g('D9'),repCancel,repSales,repNetSales,repCounts,repCountsError};
 }
 function setCell(sheet,ref,n){
  const doc=sheet.doc,data=doc.getElementsByTagNameNS(ns,'sheetData')[0];if(!data)throw Error('Excelのシート構造を読み取れません。');
@@ -106,8 +112,40 @@ function setCell(sheet,ref,n){
  cell.removeAttribute('t');for(const child of [...cell.children])if(child.localName==='f'||child.localName==='v'||child.localName==='is')cell.removeChild(child);
  const v=doc.createElementNS(ns,'v');v.textContent=String(n);cell.appendChild(v);
 }
-function setFormulaCache(sheet,ref,n){const cell=[...sheet.doc.getElementsByTagNameNS(ns,'c')].find(x=>x.getAttribute('r')===ref);if(!cell||![...cell.children].some(x=>x.localName==='f'))return;let v=[...cell.children].find(x=>x.localName==='v');if(!v){v=sheet.doc.createElementNS(ns,'v');cell.appendChild(v);}v.textContent=String(n);}
+function setFormulaCache(sheet,ref,n){const cell=[...sheet.doc.getElementsByTagNameNS(ns,'c')].find(x=>x.getAttribute('r')===ref);if(!cell||![...cell.children].some(x=>x.localName==='f'))return false;let v=[...cell.children].find(x=>x.localName==='v');if(!v){v=sheet.doc.createElementNS(ns,'v');cell.appendChild(v);}v.textContent=String(n);return true;}
 function columnIndex(ref){return [...ref.match(/^[A-Z]+/)[0]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0);}
+function annualRepCounts(book,n){
+ const s=book.sheets['営業']?.map;if(!s)return null;
+ const col=monthCol(n,68),names=['浅野','小林','西沢','遠藤'];
+ const number=ref=>{const raw=s[ref];return raw!==undefined&&raw!==null&&String(raw).trim()!==''&&Number.isFinite(Number(raw))?Number(raw):null;};
+ const rowFor=(name,start)=>[0,1,2,3].map(i=>start+i).find(r=>repName(s[`C${r}`])===name);
+ const refs=names.map(name=>({name,result:rowFor(name,9),fresh:rowFor(name,13),cancel:rowFor(name,21)}));
+ // Empty future-month formula caches do not mean that personal results were entered.
+ if(!refs.some(r=>r.fresh&&number(`${col}${r.fresh}`)!==null||r.result&&number(`${col}${r.result}`)>0||r.cancel&&number(`${col}${r.cancel}`)>0))return null;
+ const rows={},warnings=[];
+ for(const r of refs){
+  const result=r.result?number(`${col}${r.result}`):null,fresh=r.fresh?number(`${col}${r.fresh}`):null;
+  const cancel=r.cancel?(number(`${col}${r.cancel}`)??(result!==null||fresh!==null?0:null)):null;
+  rows[r.name]={result,fresh,cancel};
+  if(result===null||fresh===null||cancel===null)warnings.push(`年間ファイルの${r.name}の個人実績に未入力の項目があります。`);
+  else if(fresh-cancel!==result)warnings.push(`年間ファイルで${r.name}の獲得−キャンセルと実績が一致しません。入力値をそのまま表示しています。`);
+ }
+ return {rows,warnings};
+}
+function repTotal(personal,key){const values=Object.values(personal.rows).map(x=>x[key]);return values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;}
+function renderRepRows(personal,d,sales){
+ const rows=personal?.rows||d?.repCounts||{},count=v=>Number.isFinite(v)?v:'未入力';
+ $('#reps').innerHTML=['浅野','小林','西沢','遠藤'].map(name=>{const x=rows[name]||{},amount=d?.repNetSales?.[name]??(d?.repSales[name]===undefined?null:d.repSales[name]-(d.repCancel[name]?.sales||0));return `<tr><th>${name}</th><td>${amount===null?'未取込':yen(amount)}</td><td>${count(x.result)}</td><td>${count(x.fresh)}</td><td>${count(x.cancel)}</td><td>${sales?sales.reps[name]?.op||0:'未取込'}</td></tr>`;}).join('');
+ $('#rep-source').textContent=personal?'実績・戸建真水・キャンセル真水は③年間ファイルの「営業」シートを表示しています。担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。':'個人件数と担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。';
+}
+function renderAnnualDetails(annual,n,current,personal){
+ const map=annual.sheets['部署売上'].map,c=monthCol(n,69),shown=ref=>{const raw=map[ref];return raw===undefined||raw===''?'未入力':Number.isFinite(Number(raw))?Number(raw):'要確認';};
+ $('#sales-kpi').textContent=yen(current?.sales??0);$('#shared-kpi').textContent=personal&&repTotal(personal,'result')!==null?`${repTotal(personal,'result')}件`:'未入力';$('#existing-kpi').textContent=personal&&repTotal(personal,'fresh')!==null?`${repTotal(personal,'fresh')}件`:'未入力';
+ $('#sales-rows').innerHTML='<tr><td colspan="3">売上区分の内訳は②月次確定ファイルを選ぶと表示します。</td></tr>';
+ renderRepRows(personal,null,null);
+ $('#maintenance-kpi').textContent=yen(current?.maintenance??0);$('#tochigi-kpi').textContent=yen(value(map,`${c}49`));$('#koga-kpi').textContent=yen(value(map,`${c}50`));
+ for(const [place,row,cr] of [['tochigi',53,85],['koga',59,90]])$(`#${place}-rows`).innerHTML=['訪問','時間','延長','OP'].map((label,i)=>`<tr><th>${label}</th><td>${shown(`${c}${cr+i}`)}</td><td>${typeof shown(`${c}${row+i}`)==='number'?yen(shown(`${c}${row+i}`)):shown(`${c}${row+i}`)}</td></tr>`).join('');
+}
 const fiscalMonths=[6,7,8,9,10,11,12,1,2,3,4,5];
 function showView(){
  const view=location.hash==='#sales'?'sales-view':location.hash==='#maintenance'?'maintenance':'dashboard';
@@ -146,7 +184,7 @@ function chartData(annual,d,n){
   const actual=annualEntered?total:selected?d.overall:summary?.overall;
   const salesAmount=annualEntered?sales:selected?d.sales.total:summary?.sales;
   const maintenanceAmount=annualEntered?maintenance:selected?d.m.total:summary?.maintenance;
-  const fresh=annualEntered?(value(dept,`${col}75`)||summary?.fresh||(selected?d.counts.result:0)):selected?d.counts.result:summary?.fresh;
+  const personal=annualRepCounts(annual,m),fresh=personal?repTotal(personal,'result'):annualEntered?(value(dept,`${col}75`)||summary?.fresh||(selected?d.counts.result:0)):selected?d.counts.result:summary?.fresh;
   return {month:m,actual:entered?actual:null,sales:entered?salesAmount:null,
    maintenance:entered?maintenanceAmount:null,fresh:entered?fresh:null,
    pt:entered?(annualPt||maintenanceAmount/4000):null,
@@ -198,12 +236,13 @@ function renderProgress(annual,d,n){
  $('#this-month-summary').innerHTML=[['目標達成率',`${Math.round((now?.actual||0)/monthlyTarget*100)}%`],['目標との差額',`${diff>=0?'+':''}${yen(diff)}`],['営業真水実績',`${now?.fresh??0}件`],['メンテPT',`${Number((now?.pt??0).toFixed(1))} PT`]].map(([label,val])=>`<div><span>${n}月 ${label}</span><strong>${val}</strong></div>`).join('');
 }
 function updateAnnualRepCounts(book,d,n){
- if(d.repCountsError)return;
+ // Keep the personal figures entered in the annual workbook, even when monthly figures differ.
+ if(annualRepCounts(book,n)||d.repCountsError)return;
  const sales=book.sheets['営業'];if(!sales)throw Error('年間ファイルに「営業」がありません。');
  const sc=monthCol(n,68);
  ['浅野','小林','西沢','遠藤'].forEach((name,i)=>{
   const x=d.repCounts[name];if(!x)throw Error(`確定ファイルに${name}の真水実績がありません。`);
-  setCell(sales,`${sc}${13+i}`,x.fresh);setCell(sales,`${sc}${21+i}`,x.cancel);
+  setCell(sales,`${sc}${13+i}`,x.fresh);setCell(sales,`${sc}${21+i}`,x.cancel);if(!setFormulaCache(sales,`${sc}${9+i}`,x.result))setCell(sales,`${sc}${9+i}`,x.result);
  });
  book.zip.file(sales.path,serialize(sales.doc));
  let calc=book.book.getElementsByTagNameNS(ns,'calcPr')[0];if(!calc){calc=book.book.createElementNS(ns,'calcPr');book.book.documentElement.appendChild(calc);}
@@ -215,7 +254,9 @@ async function updateAnnual(book,d,s,n){
  const c=monthCol(n,69),sc=monthCol(n,68),put=(r,v)=>setCell(annual,`${c}${r}`,v);
  for(const [r,k] of [[40,'shared'],[41,'existing'],[42,'tenant'],[43,'op'],[44,'fixed'],[45,'cancel']])put(r,d.sales[k]);
  [d.m.tochigi,d.m.koga].forEach((list,i)=>list.forEach((v,j)=>put((i?59:53)+j,v)));
- for(const [r,v] of [[75,d.counts.result],[76,d.counts.gain],[77,d.counts.cancel],[78,d.counts.shared+d.counts.existing+d.counts.tenant],[79,d.counts.shared],[80,d.counts.existing],[81,d.counts.tenant],[82,d.counts.op],...[85,86,87,88].map((r,i)=>[r,d.counts.tochigi[i]]),...[90,91,92,93].map((r,i)=>[r,d.counts.koga[i]])])put(r,v);
+ const personal=annualRepCounts(book,n);
+ for(const [r,key,fallback] of [[75,'result',d.counts.result],[76,'fresh',d.counts.gain],[77,'cancel',d.counts.cancel]]){const amount=personal?repTotal(personal,key):fallback;if(amount!==null)put(r,amount);}
+ for(const [r,v] of [[78,d.counts.shared+d.counts.existing+d.counts.tenant],[79,d.counts.shared],[80,d.counts.existing],[81,d.counts.tenant],[82,d.counts.op],...[85,86,87,88].map((r,i)=>[r,d.counts.tochigi[i]]),...[90,91,92,93].map((r,i)=>[r,d.counts.koga[i]])])put(r,v);
  for(const [r,v] of [[14,d.overall],[15,d.sales.total],[16,d.m.total],[20,d.overall],[37,d.sales.total],[47,d.m.total]])setFormulaCache(annual,`${c}${r}`,v);
  updateAnnualRepCounts(book,d,n);
  // Formula cells and unrelated months stay intact. Excel refreshes dependent cached values on open.
@@ -249,11 +290,13 @@ async function syncAnnual(){
 async function render(){if(!loaded)return;const id=++revision,status=$('#status');$('#save').disabled=true;$('#result').hidden=true;detailAvailable=false;status.className='notice';try{
  if(!files.annual){status.textContent='目次から年間ファイルを選んでください。選んだファイルはこのブラウザに保管されます。';showView();return;}
  status.textContent='読み込み中…';const n=Number(month.value),annual=await loadBook(files.annual);if(id!==revision)return;
+ const personal=annualRepCounts(annual,n);
  if(!files.sales||!files.confirmed){
   const current=chartData(annual,null,n).find(x=>x.month===n);
-  $('#warning').hidden=true;
+  const warnings=personal?.warnings||[];$('#warning').hidden=!warnings.length;$('#warning').textContent=warnings.join('　');
   $('#total').textContent=yen(current?.actual??0);$('#sales-total').textContent=yen(current?.sales??0);$('#maintenance-total').textContent=yen(current?.maintenance??0);
   renderProgress(annual,null,n);
+  renderAnnualDetails(annual,n,current,personal);detailAvailable=Boolean(personal||current?.actual!==null);
   $('#result').hidden=false;status.textContent=`${files.annual.name}は保存済みです。年間ファイルの入力済み月を表示中です。`;status.className='notice ok';showView();$('#save').disabled=false;return;
  }
  const sales=salesData(parseXls(await fileBytes(files.sales)));
@@ -263,7 +306,7 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
  const current=chartData(annual,d,n).find(x=>x.month===n);
  const annualEntered=value(annual.sheets['部署売上'].map,`${monthCol(n,69)}14`)>0;
  if(!annualEntered){await writeItem(storageKey('summary'),summary);storedSummaries[n]=summary;}
- const warnings=[];if(d.repCountsError)warnings.push(`${d.repCountsError} 担当者別真水は要確認です。年間ファイルの担当者別数値は更新していません。全体の実績は表示しています。`);if(sales.sourceMonth!==n)warnings.push(`営業実績表は${sales.sourceMonth}月の契約日です。反映先は${n}月です。`);
+ const warnings=[...(personal?.warnings||[])];if(d.repCountsError)warnings.push(personal?'月次確定ファイルの個人実績と合計に差があります。個人件数は年間ファイルの入力値を表示しています。':`${d.repCountsError} 読み取れた担当者の数値を表示しています。年間ファイルの担当者別数値は更新していません。`);if(sales.sourceMonth!==n)warnings.push(`営業実績表は${sales.sourceMonth}月の契約日です。反映先は${n}月です。`);
  if(annualEntered&&(current.sales!==d.sales.total||current.maintenance!==d.m.total))warnings.push(`年間ファイルを優先しています。確定ファイルの内訳は営業 ${yen(d.sales.total)}・メンテ ${yen(d.m.total)}、年間ファイルは営業 ${yen(current.sales)}・メンテ ${yen(current.maintenance)} です。`);
  const unallocated=d.sales.shared+d.sales.existing+d.sales.tenant+d.sales.op-Object.values(d.repSales).reduce((a,b)=>a+b,0);
  if(unallocated)warnings.push(`担当者別元売上と営業区分売上の差額 ${yen(unallocated)} は担当者に配賦していません。固定費も担当者別には含めません。`);
@@ -271,8 +314,8 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
  const existing=annual.sheets['部署売上'].map;if(existing[`${monthCol(n,69)}40`]||existing[`${monthCol(n,69)}53`])warnings.push('年間ファイルのこの月には既存値があります。ダウンロード時は保管した月の対象項目を置き換えます。');
  $('#warning').hidden=!warnings.length;$('#warning').textContent=warnings.join('　');
  $('#total').textContent=yen(current.actual);$('#sales-total').textContent=yen(current.sales);$('#maintenance-total').textContent=yen(current.maintenance);
- const freshGain=d.counts.gain;
- $('#sales-kpi').textContent=yen(current.sales);$('#shared-kpi').textContent=`${d.counts.result}件`;$('#existing-kpi').textContent=`${freshGain}件`;
+ const freshGain=personal?repTotal(personal,'fresh'):d.counts.gain,resultCount=personal?repTotal(personal,'result'):d.counts.result;
+ $('#sales-kpi').textContent=yen(current.sales);$('#shared-kpi').textContent=resultCount===null?'未入力':`${resultCount}件`;$('#existing-kpi').textContent=freshGain===null?'未入力':`${freshGain}件`;
  $('#maintenance-kpi').textContent=yen(current.maintenance);$('#tochigi-kpi').textContent=yen(annualEntered?value(annual.sheets['部署売上'].map,`${monthCol(n,69)}49`):d.m.tochigi.reduce((a,b)=>a+b,0));$('#koga-kpi').textContent=yen(annualEntered?value(annual.sheets['部署売上'].map,`${monthCol(n,69)}50`):d.m.koga.reduce((a,b)=>a+b,0));
  renderProgress(annual,d,n);
  $('#sales-rows').innerHTML=[['シェアド',d.counts.shared,d.sales.shared],['既存',d.counts.existing,d.sales.existing],['店子',d.counts.tenant,d.sales.tenant],['OP',d.counts.op,d.sales.op],['固定費',0,d.sales.fixed],['キャンセル控除',d.counts.cancel,-d.sales.cancel]].map(([name,count,amount])=>`<tr${name==='キャンセル控除'?' class="cancel-row"':''}><th>${name}</th><td>${count}</td><td>${yen(amount)}</td></tr>`).join('');
@@ -285,7 +328,7 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
    const shownCounts=annualEntered?counts.map((_,i)=>value(annualMap,`${c}${cr+i}`)):counts;
   $(`#${place}-rows`).innerHTML=['訪問','時間','延長','OP'].map((label,i)=>`<tr><th>${label}</th><td>${shownCounts[i]}</td><td>${yen(shownAmounts[i])}</td></tr>`).join('');
   }
- $('#reps').innerHTML=d.repCountsError?`<tr><td colspan="6">${esc(d.repCountsError)} 担当者別真水は要確認です。</td></tr>`:Object.entries(d.repCounts).map(([name,x])=>`<tr><th>${esc(name)}</th><td>${d.repSales[name]===undefined?'要確認':yen(d.repSales[name]-(d.repCancel[name]?.sales||0))}</td><td>${x.result}</td><td>${x.fresh}</td><td>${x.cancel}</td><td>${sales.reps[name]?.op||0}</td></tr>`).join('');
+ renderRepRows(personal,d,sales);
  detailAvailable=true;$('#result').hidden=false;status.textContent=`${year.value}年度 ${n}月は保存済みです。年間ファイルの営業 ${yen(current.sales)}・メンテ ${yen(current.maintenance)} を表示中です。`;status.className='notice ok';showView();$('#save').disabled=false;
  }catch(e){console.error(e);status.textContent=e.message||'ファイルを読み込めませんでした。';status.className='notice error';showView();}}
 $('#save').onclick=async()=>{const status=$('#status');try{
