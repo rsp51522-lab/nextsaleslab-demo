@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {readOpDetails} from '../op-details.js';
 const source=await readFile(new URL('../app-20260930-1825.js',import.meta.url),'utf8');
 const functions=source.slice(source.indexOf('function annualRepCounts('),source.indexOf('const fiscalMonths='));
 const update=source.slice(source.indexOf('function updateAnnualRepCounts('),source.indexOf('async function updateAnnual('));
@@ -50,7 +51,7 @@ test('annual labels map reordered employees to their own figures',()=>{
 
 test('current monthly personal sales use the summary net amount without double cancellation',()=>{
  const data=source.slice(source.indexOf('function confirmedData('),source.indexOf('function setCell('));
- const ctx=vm.createContext({Number,Object,String,Error,repName:context.repName,value:(map,ref)=>Number(map?.[ref])||0});
+ const ctx=vm.createContext({Number,Object,String,Error,readOpDetails,repName:context.repName,value:(map,ref)=>Number(map?.[ref])||0});
  vm.runInContext(data+';this.read=confirmedData;',ctx);
  const s={B59:'浅野',C59:240,D59:300,F59:60,B60:'小林',C60:0,D60:0,F60:0};
  const d=ctx.read({sheets:{実績:{map:s},栃木キャン:{map:{}},栃木PK:{map:{C180:'合計',J180:99999}}}});

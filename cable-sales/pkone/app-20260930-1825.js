@@ -1,3 +1,4 @@
+import {readOpDetails,opDetailsRows} from './op-details.js';
 import {parseXls} from '../parser.js';
 const $=s=>document.querySelector(s), yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -101,7 +102,7 @@ function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Erro
  }
  if(!Object.keys(repCounts).length||Object.values(repCounts).reduce((sum,x)=>sum+x.fresh,0)!==counts.gain||Object.values(repCounts).reduce((sum,x)=>sum+x.result,0)!==counts.result||Object.values(repCounts).reduce((sum,x)=>sum+x.cancel,0)!==counts.cancel)throw Error('確定ファイルの担当者別真水と合計が一致しません。');
  }catch(error){repCountsError=error.message;}
- return {sales,m,counts,overall:g('D9'),repCancel,repSales,repNetSales,repCounts,repCountsError};
+ return {sales,m,counts,overall:g('D9'),repCancel,repSales,repNetSales,repCounts,repCountsError,opDetails:readOpDetails(s,repName)};
 }
 function setCell(sheet,ref,n){
  const doc=sheet.doc,data=doc.getElementsByTagNameNS(ns,'sheetData')[0];if(!data)throw Error('Excelのシート構造を読み取れません。');
@@ -134,6 +135,7 @@ function annualRepCounts(book,n){
 }
 function repTotal(personal,key){const values=Object.values(personal.rows).map(x=>x[key]);return values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;}
 function renderRepRows(personal,d,sales){
+ $('#op-reps').innerHTML=opDetailsRows(d?.opDetails);
  const rows=personal?.rows||d?.repCounts||{},count=v=>Number.isFinite(v)?v:'未入力';
  $('#reps').innerHTML=['浅野','小林','西沢','遠藤'].map(name=>{const x=rows[name]||{},amount=d?.repNetSales?.[name]??(d?.repSales[name]===undefined?null:d.repSales[name]-(d.repCancel[name]?.sales||0));return `<tr><th>${name}</th><td>${amount===null?'未取込':yen(amount)}</td><td>${count(x.result)}</td><td>${count(x.fresh)}</td><td>${count(x.cancel)}</td><td>${sales?sales.reps[name]?.op||0:'未取込'}</td></tr>`;}).join('');
  $('#rep-source').textContent=personal?'実績・戸建真水・キャンセル真水は③年間ファイルの「営業」シートを表示しています。担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。':'個人件数と担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。';
@@ -296,7 +298,9 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
   const warnings=personal?.warnings||[];$('#warning').hidden=!warnings.length;$('#warning').textContent=warnings.join('　');
   $('#total').textContent=yen(current?.actual??0);$('#sales-total').textContent=yen(current?.sales??0);$('#maintenance-total').textContent=yen(current?.maintenance??0);
   renderProgress(annual,null,n);
-  renderAnnualDetails(annual,n,current,personal);detailAvailable=Boolean(personal||current?.actual!==null);
+  renderAnnualDetails(annual,n,current,personal);
+  if(files.confirmed){const d=confirmedData(await loadBook(files.confirmed));if(id!==revision)return;renderRepRows(personal,d,null);}
+  detailAvailable=Boolean(personal||current?.actual!==null);
   $('#result').hidden=false;status.textContent=`${files.annual.name}は保存済みです。年間ファイルの入力済み月を表示中です。`;status.className='notice ok';showView();$('#save').disabled=false;return;
  }
  const sales=salesData(parseXls(await fileBytes(files.sales)));
