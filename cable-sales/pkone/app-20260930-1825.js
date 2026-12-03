@@ -154,11 +154,16 @@ function renderOpDetails(annual,n,d){
  $('#op-note').textContent=data?.source==='monthly'?'合計は確定ファイルの58行目です。空欄は0件、計算エラーは「要確認」と表示します。スマホでは表を左右に動かせます。':'合計は表示中の担当者別件数を足しています。年間ファイルの0件も入力値として優先します。スマホでは表を左右に動かせます。';
 }
 const fiscalMonths=[6,7,8,9,10,11,12,1,2,3,4,5];
+function sizeDashboardSummary(){
+ const summary=$('#dashboard-summary');if(!summary||$('#dashboard').hidden)return;
+ const top=summary.getBoundingClientRect().top+window.scrollY;
+ summary.style.setProperty('--summary-min-height',`${Math.max(0,window.innerHeight-top+32)}px`);
+}
 function showView(){
  const view=location.hash==='#sales'?'sales-view':location.hash==='#maintenance'?'maintenance':'dashboard';
  for(const id of ['dashboard','sales-view','maintenance'])$(`#${id}`).hidden=id!==view||(id!=='dashboard'&&!detailAvailable);
  $('#empty-view').hidden=view==='dashboard'||detailAvailable;
- if(!$('#result').hidden)window.scrollTo({top:0,behavior:'auto'});
+ if(!$('#result').hidden){window.scrollTo({top:0,behavior:'auto'});if(view==='dashboard')requestAnimationFrame(sizeDashboardSummary);}
 }
 const monthlyTarget=4500000;
 function ensureDashboardCharts(){
@@ -367,4 +372,7 @@ for(const key of Object.keys(files))$(`#${key}`).addEventListener('change',async
 });
 async function selectPeriod(){if(!db)return;try{await writeItem('selection',{year:Number(year.value),month:Number(month.value)});await loadSelection();}catch(e){$('#status').textContent=e.message;$('#status').className='notice error';}}
 month.addEventListener('change',selectPeriod);year.addEventListener('change',selectPeriod);
+window.addEventListener('resize',sizeDashboardSummary);
+const dashboardLink=document.querySelector('.side-menu a[href$="#dashboard"]');
+dashboardLink?.addEventListener('click',event=>{if(location.hash==='#dashboard'){event.preventDefault();showView();}});
 window.addEventListener('hashchange',showView);showView();initialize();
