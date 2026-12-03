@@ -1,4 +1,4 @@
-import {readOpDetails,opDetailsRows} from './op-details.js';
+import {readOpDetails,opDetailsRows,readAnnualOpDetails,resolveOpDetails} from './op-details.js?v=20261203-annual-v2';
 import {parseXls} from '../parser.js';
 const $=s=>document.querySelector(s), yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -135,7 +135,6 @@ function annualRepCounts(book,n){
 }
 function repTotal(personal,key){const values=Object.values(personal.rows).map(x=>x[key]);return values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;}
 function renderRepRows(personal,d,sales){
- $('#op-reps').innerHTML=opDetailsRows(d?.opDetails);
  const rows=personal?.rows||d?.repCounts||{},count=v=>Number.isFinite(v)?v:'未入力';
  $('#reps').innerHTML=['浅野','小林','西沢','遠藤'].map(name=>{const x=rows[name]||{},amount=d?.repNetSales?.[name]??(d?.repSales[name]===undefined?null:d.repSales[name]-(d.repCancel[name]?.sales||0));return `<tr><th>${name}</th><td>${amount===null?'未取込':yen(amount)}</td><td>${count(x.result)}</td><td>${count(x.fresh)}</td><td>${count(x.cancel)}</td><td>${sales?sales.reps[name]?.op||0:'未取込'}</td></tr>`;}).join('');
  $('#rep-source').textContent=personal?'実績・戸建真水・キャンセル真水は③年間ファイルの「営業」シートを表示しています。担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。':'個人件数と担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。';
@@ -144,9 +143,15 @@ function renderAnnualDetails(annual,n,current,personal){
  const map=annual.sheets['部署売上'].map,c=monthCol(n,69),shown=ref=>{const raw=map[ref];return raw===undefined||raw===''?'未入力':Number.isFinite(Number(raw))?Number(raw):'要確認';};
  $('#sales-kpi').textContent=yen(current?.sales??0);$('#shared-kpi').textContent=personal&&repTotal(personal,'result')!==null?`${repTotal(personal,'result')}件`:'未入力';$('#existing-kpi').textContent=personal&&repTotal(personal,'fresh')!==null?`${repTotal(personal,'fresh')}件`:'未入力';
  $('#sales-rows').innerHTML='<tr><td colspan="3">売上区分の内訳は②月次確定ファイルを選ぶと表示します。</td></tr>';
- renderRepRows(personal,null,null);
+ renderRepRows(personal,null,null);renderOpDetails(annual,n,null);
  $('#maintenance-kpi').textContent=yen(current?.maintenance??0);$('#tochigi-kpi').textContent=yen(value(map,`${c}49`));$('#koga-kpi').textContent=yen(value(map,`${c}50`));
  for(const [place,row,cr] of [['tochigi',53,85],['koga',59,90]])$(`#${place}-rows`).innerHTML=['訪問','時間','延長','OP'].map((label,i)=>`<tr><th>${label}</th><td>${shown(`${c}${cr+i}`)}</td><td>${typeof shown(`${c}${row+i}`)==='number'?yen(shown(`${c}${row+i}`)):shown(`${c}${row+i}`)}</td></tr>`).join('');
+}
+function renderOpDetails(annual,n,d){
+ const data=resolveOpDetails(readAnnualOpDetails(annual.sheets['営業']?.map,n,repName),d?.opDetails);
+ $('#op-reps').innerHTML=opDetailsRows(data);
+ $('#op-source').textContent=data?.source==='monthly'?'②月次確定ファイルの「実績」シート N58～S62を表示しています（単位：件）。':data?`③年間ファイルの「営業」シートの${n}月を優先して表示しています。空欄の項目は②月次確定ファイルから補います（単位：件）。`:'②月次確定ファイル・③年間ファイルを選ぶと、担当者別のOP件数を表示します。';
+ $('#op-note').textContent=data?.source==='monthly'?'合計は確定ファイルの58行目です。空欄は0件、計算エラーは「要確認」と表示します。スマホでは表を左右に動かせます。':'合計は表示中の担当者別件数を足しています。年間ファイルの0件も入力値として優先します。スマホでは表を左右に動かせます。';
 }
 const fiscalMonths=[6,7,8,9,10,11,12,1,2,3,4,5];
 function showView(){
@@ -299,7 +304,7 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
   $('#total').textContent=yen(current?.actual??0);$('#sales-total').textContent=yen(current?.sales??0);$('#maintenance-total').textContent=yen(current?.maintenance??0);
   renderProgress(annual,null,n);
   renderAnnualDetails(annual,n,current,personal);
-  if(files.confirmed){const d=confirmedData(await loadBook(files.confirmed));if(id!==revision)return;renderRepRows(personal,d,null);}
+  if(files.confirmed){const d=confirmedData(await loadBook(files.confirmed));if(id!==revision)return;renderRepRows(personal,d,null);renderOpDetails(annual,n,d);}
   detailAvailable=Boolean(personal||current?.actual!==null);
   $('#result').hidden=false;status.textContent=`${files.annual.name}は保存済みです。年間ファイルの入力済み月を表示中です。`;status.className='notice ok';showView();$('#save').disabled=false;return;
  }
@@ -332,7 +337,7 @@ async function render(){if(!loaded)return;const id=++revision,status=$('#status'
    const shownCounts=annualEntered?counts.map((_,i)=>value(annualMap,`${c}${cr+i}`)):counts;
   $(`#${place}-rows`).innerHTML=['訪問','時間','延長','OP'].map((label,i)=>`<tr><th>${label}</th><td>${shownCounts[i]}</td><td>${yen(shownAmounts[i])}</td></tr>`).join('');
   }
- renderRepRows(personal,d,sales);
+ renderRepRows(personal,d,sales);renderOpDetails(annual,n,d);
  detailAvailable=true;$('#result').hidden=false;status.textContent=`${year.value}年度 ${n}月は保存済みです。年間ファイルの営業 ${yen(current.sales)}・メンテ ${yen(current.maintenance)} を表示中です。`;status.className='notice ok';showView();$('#save').disabled=false;
  }catch(e){console.error(e);status.textContent=e.message||'ファイルを読み込めませんでした。';status.className='notice error';showView();}}
 $('#save').onclick=async()=>{const status=$('#status');try{
