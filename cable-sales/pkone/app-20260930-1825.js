@@ -174,9 +174,9 @@ function ensureDashboardCharts(){
  const heading=$('#monthly-progress')?.closest('.card')?.querySelector('h3');if(heading)heading.textContent='全体売上・営業・メンテの月別推移';
  const missing=[['fresh-chart','営業の月別真水実績'],['pt-chart','メンテの月別PT']].filter(([id])=>!$(`#${id}`));
  if(missing.length){
-  const stack=document.createElement('div');stack.className='chart-stack';stack.style.cssText='display:grid;gap:16px;margin:16px 0';
+  const stack=dashboard.querySelector('.progress-layout .chart-stack')||document.createElement('div');stack.className='chart-stack';
   for(const [id,title] of missing){const card=document.createElement('div');card.className='card';card.innerHTML=`<h3>${title}</h3><div id="${id}"></div>${id==='pt-chart'&&!$('#pt-note')?'<p id="pt-note" class="sub"></p>':''}`;stack.append(card);}
-  (dashboard.querySelector('.progress-layout')||dashboard).after(stack);
+  if(!stack.isConnected)(dashboard.querySelector('.progress-layout')||dashboard).append(stack);
  }
  if(!$('#pt-note')){const note=document.createElement('p');note.id='pt-note';note.className='sub';$('#pt-chart').after(note);}
 }
@@ -199,15 +199,15 @@ function chartData(annual,d,n){
  });
 }
 function barChart(data,series,unit){
- const width=900,height=290,left=55,right=24,top=28,bottom=42;
+ const width=480,height=210,left=44,right=12,top=22,bottom=34;
  const maxValue=Math.max(1,...data.flatMap(item=>series.map(s=>item[s.key]||0)));
  const max=Math.ceil(maxValue*1.15/(unit==='円'?1000000:20))*(unit==='円'?1000000:20);
  const x=i=>left+i*(width-left-right)/12+(width-left-right)/24;
  const y=v=>height-bottom-v/max*(height-top-bottom),group=(width-left-right)/12,bar=Math.min(23,(group-10)/series.length);
  const format=v=>unit==='円'?`${Math.round(v/10000)}万`:Number(v.toFixed(1)).toLocaleString('ja-JP');
- const guide=[0,max/2,max].map(v=>`<line x1="${left}" y1="${y(v)}" x2="${width-right}" y2="${y(v)}" stroke="#dce7ef"/><text x="${left-7}" y="${y(v)+4}" text-anchor="end" fill="#58758e" font-size="11">${format(v)}</text>`).join('');
+ const guide=[0,max/2,max].map(v=>`<line x1="${left}" y1="${y(v)}" x2="${width-right}" y2="${y(v)}" stroke="#dce7ef"/><text x="${left-7}" y="${y(v)+4}" text-anchor="end" fill="#58758e" font-size="16">${format(v)}</text>`).join('');
  const bars=data.flatMap((item,i)=>series.map((s,j)=>{const v=item[s.key];if(v===null)return '';const bx=x(i)+(j-(series.length-1)/2)*bar,by=y(v),h=Math.max(0,height-bottom-by);return `<rect x="${bx-bar/2}" y="${by}" width="${bar-2}" height="${h}" rx="3" fill="${s.color}"><title>${item.month}月 ${s.name} ${unit==='円'?yen(v):format(v)+unit}</title></rect>`;})).join('');
- const labels=data.map((item,i)=>`<text x="${x(i)}" y="${height-12}" text-anchor="middle" fill="#42627d" font-size="13">${item.month}月</text>`).join('');
+ const labels=data.map((item,i)=>`<text x="${x(i)}" y="${height-12}" text-anchor="middle" fill="#42627d" font-size="16">${item.month}月</text>`).join('');
  const legend=series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join('');
  return `<svg class="line-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${series.map(s=>s.name).join('・')}の月別縦棒グラフ">${guide}${bars}${labels}</svg><div class="chart-legend">${legend}</div>`;
 }
@@ -215,14 +215,14 @@ function renderProgress(annual,d,n){
  ensureDashboardCharts();
  const data=chartData(annual,d,n);
  const max=Math.ceil(Math.max(monthlyTarget,...data.map(v=>Math.max(v.actual||0,(v.sales||0)+(v.maintenance||0))))*1.15/1000000)*1000000;
- const left=52,right=24,top=22,bottom=42,width=700,height=310;
+ const left=64,right=24,top=22,bottom=44,width=700,height=440;
  const x=i=>left+i*(width-left-right)/11,y=v=>height-bottom-v/max*(height-top-bottom);
  const segments=[];let current=[];
  for(let i=0;i<data.length;i++){
   if(data[i].actual===null){if(current.length)segments.push(current);current=[];}
   else current.push(`${x(i)},${y(data[i].actual)}`);
  }if(current.length)segments.push(current);
- const axis=[0,monthlyTarget,max].filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<line x1="${left}" y1="${y(v)}" x2="${width-right}" y2="${y(v)}" stroke="#dce7ef"/><text x="${left-7}" y="${y(v)+4}" text-anchor="end" fill="#58758e" font-size="11">${(v/10000).toLocaleString('ja-JP')}万</text>`).join('');
+ const axis=[0,monthlyTarget,max].filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<line x1="${left}" y1="${y(v)}" x2="${width-right}" y2="${y(v)}" stroke="#dce7ef"/><text x="${left-7}" y="${y(v)+4}" text-anchor="end" fill="#58758e" font-size="17">${(v/10000).toLocaleString('ja-JP')}万</text>`).join('');
  const bars=data.map((v,i)=>{
   if(v.actual===null)return '';
   const sales=v.sales||0,maintenance=v.maintenance||0,bx=x(i)-14,base=y(0);
@@ -233,7 +233,7 @@ function renderProgress(annual,d,n){
  ${bars}
  ${segments.map(points=>points.length>1?`<polyline points="${points.join(' ')}" fill="none" stroke="#d64051" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`:'').join('')}
  ${data.map((v,i)=>v.actual===null?'':`<circle cx="${x(i)}" cy="${y(v.actual)}" r="5" fill="#d64051" stroke="#fff" stroke-width="1.5"><title>${v.month}月 全体売上 ${yen(v.actual)}</title></circle>`).join('')}
- ${data.map((v,i)=>`<text x="${x(i)}" y="${height-12}" text-anchor="middle" fill="#42627d" font-size="12">${v.month}月</text>`).join('')}</svg><div class="chart-legend"><span><i style="background:#d64051"></i>全体売上（折れ線）</span><span><i style="background:#2876a7"></i>営業</span><span><i style="background:#1e806d"></i>メンテ</span><span><i style="background:#8a9ba8"></i>目標 450万円</span></div>`;
+ ${data.map((v,i)=>`<text x="${x(i)}" y="${height-12}" text-anchor="middle" fill="#42627d" font-size="17">${v.month}月</text>`).join('')}</svg><div class="chart-legend"><span><i style="background:#d64051"></i>全体売上（折れ線）</span><span><i style="background:#2876a7"></i>営業</span><span><i style="background:#1e806d"></i>メンテ</span><span><i style="background:#8a9ba8"></i>目標 450万円</span></div>`;
  const periods=[['上期','6〜11月',data.slice(0,6)],['下期','12〜5月',data.slice(6)],['年間','6〜5月',data]];
  $('#period-progress').innerHTML=periods.map(([label,period,items])=>{const actual=items.reduce((sum,v)=>sum+(v.actual||0),0),target=items.length*monthlyTarget,count=items.filter(v=>v.actual!==null).length;return `<section class="period-card"><h3>${label}<span>（${period}）</span></h3><dl><div class="target"><dt>目標</dt><dd>${yen(target)}</dd></div><div><dt>実績</dt><dd>${yen(actual)}</dd></div><div><dt>稼働</dt><dd>${count}/${items.length}か月</dd></div><div class="progress"><dt>進捗</dt><dd>${Math.round(actual/target*100)}%</dd></div></dl></section>`;}).join('');
  $('#fresh-chart').innerHTML=barChart(data,[{key:'fresh',name:'戸建真水実績',color:'#2876a7'}],'件');
