@@ -378,7 +378,7 @@ for(const key of Object.keys(files))$(`#${key}`).addEventListener('change',async
 async function selectPeriod(){if(!db)return;try{await writeItem('selection',{year:Number(year.value),month:Number(month.value)});await loadSelection();}catch(e){$('#status').textContent=e.message;$('#status').className='notice error';}}
 month.addEventListener('change',selectPeriod);year.addEventListener('change',selectPeriod);
 window.addEventListener('resize',sizeViewSummary);
-for(const hash of ['#dashboard','#sales']){
+for(const hash of ['#dashboard','#sales','#maintenance']){
  const link=document.querySelector(`.side-menu a[href$="${hash}"]`);
  link?.addEventListener('click',event=>{if(location.hash===hash){event.preventDefault();showView();}});
 }
