@@ -1,0 +1,194 @@
+.receipt-paper {
+  width: 210mm;
+  min-height: 296mm;
+  margin: 0;
+  padding: 16.5mm 10mm 12mm;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 2px 14px #17324d20;
+  font: 11pt/1.45 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "MS PMincho", serif;
+}
+
+.receipt-meta {
+  width: 44.5mm;
+  margin-left: auto;
+  font-size: 10.5pt;
+}
+
+.receipt-number {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2mm;
+  padding: 0 2mm 2.7mm 4mm;
+  border-bottom: .65pt solid;
+}
+
+.receipt-number span:last-child {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.receipt-date {
+  margin-top: 3mm;
+  text-align: right;
+}
+
+.receipt-title {
+  margin: 5.4mm 0 21mm;
+  font-size: 29pt;
+  font-weight: normal;
+  letter-spacing: .24em;
+  text-indent: .24em;
+  text-align: center;
+}
+
+.receipt-recipient {
+  display: grid;
+  place-items: center;
+  width: 92mm;
+  min-height: 12mm;
+  margin-left: 9.5mm;
+  padding: 0 3mm 2.4mm;
+  border-bottom: .65pt solid;
+  font-size: 14.5pt;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.receipt-amount {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 148.5mm;
+  min-height: 15.7mm;
+  margin: 7.2mm auto 0;
+  border: .45pt dotted #9c9c9c;
+  background: #efefef;
+  font-size: 19.5pt;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-currency {
+  justify-self: center;
+  font-size: 23pt;
+}
+
+.receipt-amount-end {
+  margin-left: 10mm;
+}
+
+.receipt-description {
+  width: 107mm;
+  margin: 5.2mm 0 0 38.6mm;
+}
+
+.receipt-purpose {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3mm;
+  padding: 0 3mm 1.4mm;
+  border-bottom: .65pt solid;
+  font-size: 12.5pt;
+}
+
+.receipt-purpose span:nth-child(2) {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.receipt-acknowledgement {
+  margin: 1.8mm 0 0 5.5mm;
+  font-size: 12pt;
+}
+
+.receipt-footer {
+  display: grid;
+  grid-template-columns: 55.5mm minmax(0, 1fr);
+  align-items: start;
+  gap: 21.5mm;
+  margin: 17.8mm 0 0 20.75mm;
+  break-inside: avoid;
+}
+
+.receipt-tax {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.2pt;
+}
+
+.receipt-tax caption {
+  padding: 0 4mm 1.5mm;
+  text-align: left;
+  border-bottom: .65pt solid;
+}
+
+.receipt-tax th,
+.receipt-tax td {
+  height: 8.55mm;
+  padding: 1mm 1mm 1mm 4mm;
+  border-bottom: .65pt solid;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: normal;
+}
+
+.receipt-tax th {
+  width: 38%;
+}
+
+.receipt-issuer {
+  overflow-wrap: anywhere;
+  font-size: 11.7pt;
+  line-height: 1.55;
+}
+
+.receipt-issuer-name {
+  margin: 0 0 .5mm;
+  font-size: 16.5pt;
+}
+
+.receipt-issuer-address {
+  white-space: pre-line;
+}
+
+.receipt-paper--compact .receipt-meta {
+  font-size: 9.5pt;
+  line-height: 1.33;
+}
+
+.receipt-paper--compact .receipt-title {
+  margin-bottom: 11mm;
+}
+
+.receipt-paper--compact .receipt-recipient {
+  font-size: 13pt;
+  line-height: 1.3;
+}
+
+.receipt-paper--compact .receipt-purpose {
+  font-size: 11.5pt;
+  line-height: 1.35;
+}
+
+.receipt-paper--compact .receipt-footer {
+  margin-top: 10mm;
+}
+
+.receipt-paper--compact .receipt-issuer {
+  font-size: 10.5pt;
+  line-height: 1.4;
+}
+
+.receipt-paper--compact .receipt-issuer-address {
+  white-space: normal;
+}
+
+@media print {
+  .receipt-paper {
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

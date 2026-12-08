@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>請求書作成 | NSL相談所</title>
+<link rel="stylesheet" href="assets/receipt.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172033;font-family:Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;font-size:16px}header{background:#17324d;color:white;padding:22px 24px}header div{max-width:1280px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px}h1{font-size:24px;margin:0}a{color:inherit}main{max-width:1400px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:minmax(320px,460px) minmax(0,1fr);gap:24px;align-items:start}.editor{background:white;padding:24px;border:1px solid #d9e2ec;border-radius:12px}.editor h2{font-size:20px;margin:0 0 16px}.editor h3{font-size:17px;margin:24px 0 12px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wide{grid-column:1/-1}label{display:grid;gap:6px;font-size:14px;font-weight:bold}input,textarea,select{font:inherit;border:1px solid #b9c8d9;border-radius:6px;padding:10px;width:100%;min-width:0;background:white;color:#172033}textarea{resize:vertical;line-height:1.6}button{font:inherit;cursor:pointer;border:0;border-radius:6px;background:#0f766e;color:white;padding:11px 16px;font-weight:bold}button.secondary{background:#e7eef5;color:#17324d}button.remove{background:white;color:#b91c1c;border:1px solid #fecaca;font-size:13px;padding:7px 10px}.item-editor{padding:14px 0;border-bottom:1px solid #d9e2ec}.item-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.item-head strong{font-size:14px}.item-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.item-fields label:first-child{grid-column:1/-1}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.note{font-size:13px;color:#64748b;line-height:1.6}.preview{min-width:0}.preview-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 12px}.preview-bar h2{font-size:18px;margin:0}.preview-scroll{overflow:auto;padding:0 0 16px}.invoice-paper{position:relative;background:#fff;width:210mm;min-height:296mm;color:#000;font-family:Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;font-size:9.5pt;line-height:1.2;box-shadow:0 2px 14px #17324d20;padding:0}.invoice-meta{position:absolute;right:12.35mm;top:10mm;text-align:right;font-size:10.5pt;line-height:1.3}.invoice-meta div+div{margin-top:3.4mm}.invoice-title{position:absolute;top:28mm;left:0;width:100%;text-align:center;font-size:24pt;font-weight:bold;margin:0}.invoice-recipient{position:absolute;top:44mm;left:12.35mm;width:94mm;font-size:14pt;font-weight:bold;line-height:1.45}.invoice-recipient span{border-bottom:0.6pt solid #000;overflow-wrap:anywhere}.invoice-issuer{position:absolute;top:44mm;left:112.9mm;width:84mm;font-size:10.5pt;overflow-wrap:anywhere;line-height:1.15}.invoice-issuer-name{display:flex;align-items:center;gap:3.5mm}.invoice-issuer .issuer-address{margin-top:2.8mm;font-size:9.5pt;white-space:pre-wrap}.invoice-issuer .issuer-phone{margin-top:3.2mm;font-size:9.5pt}.receipt-issuer-meta{margin-top:3.2mm;font-size:8.5pt;line-height:1.5}.receipt-seal{display:block;width:15mm;height:15mm;object-fit:contain}.invoice-subject{position:absolute;left:12.35mm;top:55.7mm;width:94mm;font-size:9.5pt;line-height:1.4;overflow-wrap:anywhere}.invoice-greeting{position:absolute;left:12.35mm;top:63.5mm;margin:0}.invoice-total-top{position:absolute;left:12.35mm;top:71.6mm;width:81.2mm;border-bottom:0.6pt solid #000;display:flex;justify-content:space-between;gap:4mm;font-size:12pt;padding:0 0 1mm;line-height:1.2}.invoice-due{position:absolute;left:12.35mm;top:82.5mm;font-size:9.5pt}.invoice-table-area{padding:92.71mm 12.35mm 0;width:100%}.invoice-items{border-collapse:collapse;width:100%;table-layout:fixed;font-size:9.5pt}.invoice-items th,.invoice-items td{border:0.6pt solid #000;height:8.82mm;padding:1.5mm 2.5mm;line-height:1.25;overflow-wrap:anywhere}.invoice-items th{background:#d9d9d9;text-align:center;font-weight:bold;border-top-width:1pt}.invoice-items th:first-child,.invoice-items td:first-child{border-left-width:1pt}.invoice-items th:last-child,.invoice-items td:last-child{border-right-width:1pt}.invoice-items tbody tr:last-child td{border-bottom-width:1pt}.invoice-items td:not(:first-child){text-align:right}.invoice-items col:nth-child(1){width:60%}.invoice-items col:nth-child(2){width:12.76%}.invoice-items col:nth-child(3){width:12.38%}.invoice-items col:nth-child(4){width:14.86%}.invoice-sums{border-collapse:collapse;width:40%;margin-left:auto;font-size:9.5pt}.invoice-sums th,.invoice-sums td{border:0.6pt solid #000;height:8.82mm;padding:1.5mm 2.5mm;font-weight:normal}.invoice-sums th{text-align:left;width:62.85%;border-left-width:1pt}.invoice-sums td{text-align:right;border-right-width:1pt}.invoice-sums tr:last-child th,.invoice-sums tr:last-child td{border-bottom-width:1pt}.invoice-bank{margin:4.9mm 0 0;white-space:pre-wrap;line-height:1.4;font-size:10.5pt;overflow-wrap:anywhere;padding-bottom:12mm}.invoice-bank strong{font-weight:bold}#status{font-size:14px;color:#0f766e;min-height:20px;margin-top:12px}button:disabled{opacity:.6;cursor:wait}input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}@page{size:A4;margin:0}@media(max-width:1100px){main{grid-template-columns:1fr}.editor{max-width:none}}@media(max-width:520px){main{padding:0 10px;margin:12px auto}.editor{padding:16px}header{padding:16px}h1{font-size:21px}.fields{grid-template-columns:1fr}.actions button{flex:1}.preview-bar button{font-size:14px}.preview-scroll{border:1px solid #d9e2ec}.note{margin:8px 0}}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}body>header,.editor,.preview-bar,.preview>.note,#status{display:none!important}main{display:block!important;margin:0!important;padding:0!important;max-width:none!important}.preview-scroll{overflow:visible!important;margin:0!important;padding:0!important;border:0!important}.invoice-paper{box-shadow:none!important;margin:0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.invoice-items tr,.invoice-sums tr,.invoice-bank{break-inside:avoid}}
 
@@ -18,7 +19,7 @@
 <div id="import-options" class="import-options" hidden><p id="import-summary"></p><div class="import-apply"><label>請求対象<select id="import-billing"><option value="initial">初期費用のみ</option><option value="monthly">月額保守料（1ヶ月分）のみ</option><option value="both">初期費用＋月額保守料1ヶ月分</option></select></label><button type="button" id="apply-import">読取内容を反映</button></div><p class="note">請求対象を変えたら「読取内容を反映」を押してください。編集した明細は見積の読取内容に置き換わります。</p></div>
 <div class="actions"><button type="button" id="manual-invoice" class="secondary">請求書を手入力で作成</button><button type="button" id="manual-receipt">領収書を手入力で作成</button></div></div></section>
 <main id="invoice-workspace" hidden>
-<section class="editor" aria-label="請求書の入力">
+<section class="editor" aria-labelledby="editor-heading">
 <h2 id="editor-heading">請求内容を入力</h2><p class="note">宛名・明細を入力すると、右の書類に反映されます。金額は税抜で入力してください。</p>
 <form id="invoice-form">
 <div class="fields">
@@ -28,11 +29,12 @@
 <label>書類番号<input id="number" required maxlength="60"></label>
 <label>発行日<input id="issueDate" type="date" required></label>
 <label id="due-field">お支払い期限<input id="dueDate" type="date" required></label>
-<label class="wide">件名<input id="subject" maxlength="100" placeholder="アプリ導入サポート費など"></label>
+<label class="wide"><span id="subject-label">件名</span><input id="subject" maxlength="100" placeholder="アプリ導入サポート費など"></label>
 </div>
 <h3>明細</h3><div id="items-editor"></div><div class="actions"><button type="button" id="add-item" class="secondary">＋ 明細を追加</button></div>
 <h3>発行元</h3><div class="fields">
 <label class="wide">発行元<input id="issuer" value="NSL相談所" readonly></label>
+<label class="wide" id="representative-field" hidden>代表者名<input id="issuerRepresentative" maxlength="60" autocomplete="name"></label>
 <label class="wide">住所<textarea id="issuerAddress" rows="2" maxlength="200"></textarea></label>
 <label class="wide">電話番号<input id="issuerPhone" type="tel" maxlength="40"></label>
 <label class="wide" id="bank-field">お振込先<textarea id="bank" rows="2" maxlength="300"></textarea></label>
@@ -44,7 +46,7 @@
 <p class="note">発行元・振込先はこのブラウザーに保存されます。保存後に修正する場合は「発行元・振込先を変更」を押してください。</p>
 </form>
 </section>
-<section class="preview" aria-label="請求書プレビュー">
+<section class="preview" aria-labelledby="preview-heading">
 <div class="preview-bar"><h2 id="preview-heading">請求書 A4プレビュー</h2><div class="actions" style="margin:0"><button id="download" type="button">PDFを保存</button><button id="print" type="button" class="secondary">印刷</button></div></div>
 <p id="status" role="status" aria-live="polite"></p>
 <div class="preview-scroll"><article class="invoice-paper" id="invoice-paper">
@@ -55,7 +57,7 @@
   <div class="invoice-issuer-name"><div id="p-issuer"></div><img class="receipt-seal" id="p-seal" alt="NSL相談所 印影" src="assets/nsl-seal.png"></div>
   <div id="p-address" class="issuer-address"></div>
   <div class="issuer-phone" id="p-phone-row">TEL: <span id="p-phone"></span></div>
-  <div class="receipt-issuer-meta" id="p-registration">登録番号: T5810812888551</div>
+  <div class="receipt-issuer-meta">登録番号: <span id="p-registration"></span></div>
 </div>
 <div class="invoice-subject">件名 : <span id="p-subject"></span></div>
 <p class="invoice-greeting" id="p-greeting">明細は下記のとおりです。</p>
@@ -64,8 +66,38 @@
 <div class="invoice-table-area"><table class="invoice-items"><colgroup><col><col><col><col></colgroup><thead><tr><th>品番・品名</th><th>数量</th><th>単価</th><th>金額</th></tr></thead><tbody id="p-items"></tbody></table>
 <table class="invoice-sums"><tbody><tr><th>小計</th><td id="p-subtotal"></td></tr><tr><th>消費税 (<span id="p-rate"></span>%)</th><td id="p-tax"></td></tr><tr><th>合計</th><td id="p-total"></td></tr></tbody></table>
 <div class="invoice-bank" id="p-bank-row"><strong>お振込先：</strong><br><span id="p-bank"></span></div></div>
+</article>
+<article class="receipt-paper" id="receipt-paper" aria-labelledby="receipt-title" hidden>
+  <div class="receipt-meta">
+    <div class="receipt-number"><span>No.</span><span id="r-number"></span></div>
+    <div class="receipt-date" id="r-date"></div>
+  </div>
+  <h2 class="receipt-title" id="receipt-title">領収書</h2>
+  <div class="receipt-recipient" id="r-recipient"></div>
+  <div class="receipt-amount"><span class="receipt-currency">¥</span><span id="r-amount"></span><span class="receipt-amount-end" aria-hidden="true">-</span></div>
+  <div class="receipt-description">
+    <div class="receipt-purpose"><span>但し</span><span id="r-purpose"></span><span>として</span></div>
+    <p class="receipt-acknowledgement">上記正に領収いたしました</p>
+  </div>
+  <div class="receipt-footer">
+    <table class="receipt-tax">
+      <caption>内訳</caption>
+      <tbody>
+        <tr><th scope="row">税抜金額</th><td id="r-subtotal"></td></tr>
+        <tr><th scope="row">消費税額</th><td id="r-tax"></td></tr>
+        <tr><th scope="row">消費税率</th><td id="r-rate"></td></tr>
+      </tbody>
+    </table>
+    <div class="receipt-issuer">
+      <p class="receipt-issuer-name" id="r-issuer"></p>
+      <div id="r-representative-row" hidden>代表者 <span id="r-representative"></span></div>
+      <div class="receipt-issuer-address" id="r-address"></div>
+      <div id="r-phone-row">電話番号 <span id="r-phone"></span></div>
+      <div>登録番号 <span id="r-registration"></span></div>
+    </div>
+  </div>
 </article></div>
-<p class="note">横に動かすと用紙全体を確認できます。明細が多い場合は複数ページになります。</p>
+<p class="note">横に動かすと用紙全体を確認できます。<span id="invoice-pages-note">明細が多い場合は複数ページになります。</span></p>
 </section></main>
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -73,10 +105,11 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const fieldIds=['documentType','recipient','honorific','number','issueDate','dueDate','subject','issuer','issuerAddress','issuerPhone','bank','taxRate','taxRounding'];
+const fieldIds=['documentType','recipient','honorific','number','issueDate','dueDate','subject','issuer','issuerRepresentative','issuerAddress','issuerPhone','bank','taxRate','taxRounding'];
 const DRAFT_KEY='nsl-invoice-draft-v1';
 const ISSUER_KEY='nsl-invoice-issuer-v1';
-const issuerContactFields=['issuerAddress','issuerPhone','bank'];
+const issuerContactFields=['issuerAddress','issuerPhone','bank','issuerRepresentative'];
+const issuerRegistration='T5810812888551';
 
 function readIssuerSettings(){
   for(const key of [ISSUER_KEY,DRAFT_KEY]){
@@ -128,22 +161,127 @@ const fmt=n=>Number(n).toLocaleString('ja-JP',{maximumFractionDigits:2});
 const text=(id,value)=>{$(id).textContent=value;};
 const status=message=>text('status',message);
 function numberFor(date){return date.replaceAll('-','')+'-'+String(Date.now()).slice(-6);}
-function newInvoice(){const now=new Date();$('recipient').value='';$('honorific').value='御中';$('subject').value='';$('issueDate').value=localDate(now);$('dueDate').value=$('documentType').value==='receipt'?'':localDate(new Date(now.getFullYear(),now.getMonth()+1,0));$('number').value=numberFor($('issueDate').value);items=[{name:'',quantity:1,price:0}];renderEditors();render();}
+function newInvoice(){const now=new Date();$('recipient').value='';$('honorific').value=$('documentType').value==='receipt'?'様':'御中';$('subject').value='';$('issueDate').value=localDate(now);$('dueDate').value=$('documentType').value==='receipt'?'':localDate(new Date(now.getFullYear(),now.getMonth()+1,0));$('number').value=numberFor($('issueDate').value);items=[{name:'',quantity:1,price:0}];renderEditors();render();}
 function calculate(){const lines=items.map(item=>Math.round(Number(item.quantity||0)*Number(item.price||0)));const subtotal=lines.reduce((a,b)=>a+b,0);const tax=Math[$('taxRounding').value==='round'?'round':'floor'](subtotal*Number($('taxRate').value||0)/100);return {lines,subtotal,tax,total:subtotal+tax};}
 function renderEditors(){const container=$('items-editor');container.replaceChildren();items.forEach((item,index)=>{const div=document.createElement('div');div.className='item-editor';const head=document.createElement('div');head.className='item-head';const title=document.createElement('strong');title.textContent=`明細 ${index+1}`;const remove=document.createElement('button');remove.type='button';remove.className='remove';remove.textContent='削除';remove.setAttribute('aria-label',`明細${index+1}を削除`);remove.onclick=()=>{items.splice(index,1);renderEditors();render();};head.append(title,remove);const fields=document.createElement('div');fields.className='item-fields';[['name','品番・品名','text'],['quantity','数量','number'],['price','単価（税抜・割引はマイナス）','number']].forEach(([key,labelText,type])=>{const label=document.createElement('label');label.append(document.createTextNode(labelText));const input=document.createElement('input');input.type=type;input.value=item[key];if(type==='number'){input.step=key==='quantity'?'0.01':'1';if(key==='quantity')input.min='0';}else input.maxLength=500;input.addEventListener('input',()=>{items[index][key]=type==='number'?Number(input.value):input.value;render();});label.append(input);fields.append(label);});div.append(head,fields);container.append(div);});}
-function render(){const isReceipt=$('documentType').value==='receipt',sums=calculate(),type=isReceipt?'領収書':'請求書';text('p-date',jpDate($('issueDate').value));text('p-number',$('number').value);text('p-recipient',[$('recipient').value,$('honorific').value].filter(Boolean).join(' '));text('p-issuer',$('issuer').value);text('p-address',$('issuerAddress').value);text('p-phone',$('issuerPhone').value);$('p-phone-row').hidden=!$('issuerPhone').value.trim();text('p-subject',$('subject').value);text('p-due',jpDate($('dueDate').value));text('p-bank',isReceipt?'':$('bank').value);text('p-rate',$('taxRate').value);text('p-subtotal',fmt(sums.subtotal));text('p-tax',fmt(sums.tax));text('p-total',fmt(sums.total));text('p-total-top','¥ '+fmt(sums.total)+' -');text('p-title',type);text('page-heading',isReceipt?'領収書作成':'請求書・領収書作成');text('editor-heading',isReceipt?'領収内容を入力':'請求内容を入力');text('preview-heading',type+' A4プレビュー');$('bank-field').hidden=isReceipt;$('p-due-row').hidden=!$('dueDate').value;$('p-bank-row').hidden=isReceipt;const tbody=$('p-items');tbody.replaceChildren();for(let index=0;index<Math.max(10,items.length);index++){const tr=document.createElement('tr');const item=items[index];const values=item?[item.name,fmt(item.quantity),fmt(item.price),fmt(sums.lines[index])]:['','','',''];values.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);});tbody.append(tr);}}
+function renderReceipt({date, number, recipient, subtotal, tax, total, rate}) {
+  const itemName = items.length === 1 ? items[0].name.trim() : '';
+  const subject = $('subject').value.trim() || (itemName.length <= $('subject').maxLength ? itemName : '');
+  const purpose = subject.replace(/として[。．.]?$/, '').trim();
+  const representative = $('issuerRepresentative').value.trim();
+  const address = $('issuerAddress').value.trim();
+  const phone = $('issuerPhone').value.trim();
+  $('receipt-paper').classList.toggle('receipt-paper--compact',
+    number.length > 35 || recipient.length > 45 || purpose.length > 60 || address.length > 90 || representative.length > 38);
+  text('r-date', date);
+  text('r-number', number);
+  text('r-recipient', recipient);
+  text('r-amount', fmt(total));
+  text('r-purpose', purpose);
+  text('r-subtotal', '¥' + fmt(subtotal));
+  text('r-tax', '¥' + fmt(tax));
+  text('r-rate', rate + '%');
+  text('r-issuer', $('issuer').value);
+  text('r-representative', representative);
+  $('r-representative-row').hidden = !representative;
+  text('r-address', address);
+  text('r-phone', phone);
+  $('r-phone-row').hidden = !phone;
+  text('r-registration', issuerRegistration);
+}
+
+function render() {
+  const receipt = $('documentType').value === 'receipt';
+  const type = receipt ? '領収書' : '請求書';
+  const date = jpDate($('issueDate').value);
+  const number = $('number').value;
+  const recipient = [$('recipient').value, $('honorific').value].filter(Boolean).join(' ');
+  const rate = $('taxRate').value;
+  const sums = calculate();
+
+  text('page-heading', receipt ? '領収書作成' : '請求書・領収書作成');
+  text('editor-heading', receipt ? '領収内容を入力' : '請求内容を入力');
+  text('preview-heading', type + ' A4プレビュー');
+  text('subject-label', receipt ? '但し書き' : '件名');
+  $('subject').placeholder = receipt ? 'セミナー代など' : 'アプリ導入サポート費など';
+  text('clear', '新しい' + type);
+  $('due-field').hidden = receipt;
+  $('dueDate').required = !receipt;
+  $('bank-field').hidden = receipt;
+  $('representative-field').hidden = !receipt;
+  $('invoice-pages-note').hidden = receipt;
+  $('invoice-paper').hidden = receipt;
+  $('receipt-paper').hidden = !receipt;
+  if (receipt) {
+    renderReceipt({date, number, recipient, rate, ...sums});
+    return;
+  }
+
+  text('p-date', date);
+  text('p-number', number);
+  text('p-recipient', recipient);
+  text('p-issuer', $('issuer').value);
+  text('p-address', $('issuerAddress').value);
+  text('p-phone', $('issuerPhone').value);
+  $('p-phone-row').hidden = !$('issuerPhone').value.trim();
+  text('p-registration', issuerRegistration);
+  text('p-subject', $('subject').value);
+  text('p-due', jpDate($('dueDate').value));
+  $('p-due-row').hidden = !$('dueDate').value;
+  text('p-bank', $('bank').value);
+  text('p-rate', rate);
+  text('p-subtotal', fmt(sums.subtotal));
+  text('p-tax', fmt(sums.tax));
+  text('p-total', fmt(sums.total));
+  text('p-total-top', '¥ ' + fmt(sums.total) + ' -');
+
+  const tbody = $('p-items');
+  tbody.replaceChildren();
+  for (let index = 0; index < Math.max(10, items.length); index++) {
+    const tr = document.createElement('tr');
+    const item = items[index];
+    const values = item ? [item.name, fmt(item.quantity), fmt(item.price), fmt(sums.lines[index])] : ['', '', '', ''];
+    for (const value of values) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      tr.append(cell);
+    }
+    tbody.append(tr);
+  }
+}
 function valid(){if(!$('invoice-form').reportValidity())return false;if(!items.length||!items.some(item=>item.name.trim()&&Number(item.quantity)>0)){status('品番・品名と数量を1件以上入力してください。');return false;}if(items.some(item=>!item.name.trim()||!Number.isFinite(Number(item.quantity))||Number(item.quantity)<=0||!Number.isFinite(Number(item.price)))){status('すべての明細に品番・品名と0より大きい数量、単価を入力してください。');return false;}render();return true;}
 function snapshot(){return {version:1,fields:Object.fromEntries(fieldIds.map(id=>[id,$(id).value])),items:items.map(item=>({...item}))};}
 $('invoice-form').addEventListener('submit',event=>event.preventDefault());
 fieldIds.forEach(id=>$(id).addEventListener('input',render));
-$('documentType').addEventListener('change',()=>{const receipt=$('documentType').value==='receipt';$('dueDate').required=!receipt;render();});
+$('documentType').addEventListener('change',render);
 $('add-item').onclick=()=>{items.push({name:'',quantity:1,price:0});renderEditors();render();};
 $('save-draft').onclick=()=>{try{localStorage.setItem(DRAFT_KEY,JSON.stringify(snapshot()));status('このブラウザーに下書きを保存しました。');}catch{status('このブラウザーでは下書きを保存できません。PDF保存をご利用ください。');}};
 $('load-draft').onclick=()=>{try{const raw=localStorage.getItem(DRAFT_KEY);if(!raw){status('保存した下書きがありません。');return;}const data=JSON.parse(raw);if(data.version!==1||!Array.isArray(data.items)||data.items.length>100)throw Error();if(!confirm('入力内容を保存済みの下書きに置き換えますか？'))return;fieldIds.forEach(id=>{if(id!=='issuer'&&!issuerContactFields.includes(id)&&typeof data.fields?.[id]==='string')$(id).value=data.fields[id];});items=data.items.map(item=>({name:String(item.name||''),quantity:Number(item.quantity)||0,price:Number(item.price)||0}));renderEditors();render();status('下書きを読み込みました。');}catch{status('下書きを読み込めませんでした。');}};
-$('sample').onclick=()=>{if(!confirm('入力内容を見本に置き換えますか？'))return;$('recipient').value='サンプル会社';$('honorific').value='様';$('number').value='20261011-002';$('issueDate').value='2026-10-11';$('dueDate').value='2026-10-31';$('subject').value='アプリ導入サポート費・名刺読込作業代行';$('taxRate').value='10';items=[['LINE領収書・名刺アプリ',1,15000],['業務AI効率化',1,50000],['名刺読込',1026,20],['名刺データ移行',1,5000],['割引',1,-15000]].map(([name,quantity,price])=>({name:'[2026/10/11 納品分] '+name,quantity,price}));renderEditors();render();status('見本を入力しました。請求金額は83,072円です。');};
-$('clear').onclick=()=>{if(confirm('入力内容を消して新しい請求書を作成しますか？')){newInvoice();status('新しい請求書を作成しました。');}};
+$('sample').onclick=()=>{
+  if(!confirm('入力内容を見本に置き換えますか？'))return;
+  if ($('documentType').value === 'receipt') {
+    $('recipient').value = 'サンプル会社';
+    $('honorific').value = '様';
+    $('number').value = '27';
+    $('issueDate').value = localDate(new Date());
+    $('subject').value = 'セミナー代';
+    $('taxRate').value = '10';
+    items = [{name:'セミナー代', quantity:1, price:18000}];
+    renderEditors();
+    render();
+    status('見本を入力しました。領収金額は19,800円です。');
+    return;
+  }
+  $('recipient').value='サンプル会社';$('honorific').value='様';$('number').value='20261011-002';$('issueDate').value='2026-10-11';$('dueDate').value='2026-10-31';$('subject').value='アプリ導入サポート費・名刺読込作業代行';$('taxRate').value='10';items=[['LINE領収書・名刺アプリ',1,15000],['業務AI効率化',1,50000],['名刺読込',1026,20],['名刺データ移行',1,5000],['割引',1,-15000]].map(([name,quantity,price])=>({name:'[2026/10/11 納品分] '+name,quantity,price}));renderEditors();render();status('見本を入力しました。請求金額は83,072円です。');};
+$('clear').onclick=()=>{
+  const type = $('documentType').value === 'receipt' ? '領収書' : '請求書';
+  if(confirm('入力内容を消して新しい' + type + 'を作成しますか？')){
+    newInvoice();
+    status('新しい' + type + 'を作成しました。');
+  }
+};
 $('print').onclick=()=>{if(valid())window.print();};
-$('download').onclick=async()=>{if(!valid())return;const button=$('download');button.disabled=true;status('PDFを作成しています。');try{if(!window.html2pdf){status('PDF保存機能を読み込めません。印刷ボタンから「PDFに保存」を選択してください。');return;}const documentName=$('documentType').value==='receipt'?'領収書':'請求書';const filename=($('recipient').value+'_'+documentName+'_'+$('number').value).replace(/[\\/:*?"<>|]/g,'_')+'.pdf';await html2pdf().set({filename,margin:0,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,onclone:doc=>{const paper=doc.getElementById('invoice-paper');if(paper)paper.style.boxShadow='none';}},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.invoice-bank']}}).from($('invoice-paper')).save();status('PDFを保存しました。');}catch{status('PDFを保存できませんでした。印刷ボタンから「PDFに保存」を選択してください。');}finally{button.disabled=false;}};
+$('download').onclick=async()=>{if(!valid())return;const button=$('download');button.disabled=true;status('PDFを作成しています。');try{if(!window.html2pdf){status('PDF保存機能を読み込めません。印刷ボタンから「PDFに保存」を選択してください。');return;}const receipt=$('documentType').value==='receipt';const documentName=receipt?'領収書':'請求書';const paperId=receipt?'receipt-paper':'invoice-paper';const filename=($('recipient').value+'_'+documentName+'_'+$('number').value).replace(/[\\/:*?"<>|]/g,'_')+'.pdf';await html2pdf().set({filename,margin:0,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,onclone:doc=>{const paper=doc.getElementById(paperId);if(paper)paper.style.boxShadow='none';}},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.invoice-bank']}}).from($(paperId)).save();status('PDFを保存しました。');}catch{status('PDFを保存できませんでした。印刷ボタンから「PDFに保存」を選択してください。');}finally{button.disabled=false;}};
 // Estimate import stays in the browser; uploaded PDFs are not sent to a server.
 let importedQuote=null;
 function importStatus(message,kind=''){const el=$('import-status');el.textContent=message;el.className='import-status '+kind;}
@@ -348,7 +486,7 @@ $('estimate-pdf').addEventListener('change',async event=>{
 });
 $('apply-import').onclick=applyImportedEstimate;
 $('manual-invoice').onclick=()=>{ $('documentType').value='invoice';$('dueDate').required=true;render();showInvoiceWorkspace(); };
-$('manual-receipt').onclick=()=>{ $('documentType').value='receipt';$('dueDate').value='';$('dueDate').required=false;render();showInvoiceWorkspace(); };
+$('manual-receipt').onclick=()=>{ $('documentType').value='receipt';$('dueDate').value='';if(!$('recipient').value)$('honorific').value='様';render();showInvoiceWorkspace(); };
 
 loadIssuerSettings();
 newInvoice();
