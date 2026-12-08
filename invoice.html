@@ -102,6 +102,7 @@
 <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="assets/case-pdf-bridge-20261208.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -281,7 +282,58 @@ $('clear').onclick=()=>{
   }
 };
 $('print').onclick=()=>{if(valid())window.print();};
-$('download').onclick=async()=>{if(!valid())return;const button=$('download');button.disabled=true;status('PDFを作成しています。');try{if(!window.html2pdf){status('PDF保存機能を読み込めません。印刷ボタンから「PDFに保存」を選択してください。');return;}const receipt=$('documentType').value==='receipt';const documentName=receipt?'領収書':'請求書';const paperId=receipt?'receipt-paper':'invoice-paper';const filename=($('recipient').value+'_'+documentName+'_'+$('number').value).replace(/[\\/:*?"<>|]/g,'_')+'.pdf';await html2pdf().set({filename,margin:0,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,onclone:doc=>{const paper=doc.getElementById(paperId);if(paper)paper.style.boxShadow='none';}},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['tr','.invoice-bank']}}).from($(paperId)).save();status('PDFを保存しました。');}catch{status('PDFを保存できませんでした。印刷ボタンから「PDFに保存」を選択してください。');}finally{button.disabled=false;}};
+$('download').onclick = async () => {
+  if (!valid()) return;
+  const button = $('download');
+  button.disabled = true;
+  status('PDFを作成しています。');
+  try {
+    if (!window.html2pdf) {
+      status('PDF保存機能を読み込めません。印刷ボタンから「PDFに保存」を選択してください。');
+      return;
+    }
+    const receipt = $('documentType').value === 'receipt';
+    const documentName = receipt ? '領収書' : '請求書';
+    const paperId = receipt ? 'receipt-paper' : 'invoice-paper';
+    const filename = ($('recipient').value + '_' + documentName + '_' + $('number').value)
+      .replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
+    const pdf = html2pdf().set({
+      filename, margin:0, image:{type:'jpeg',quality:0.98},
+      html2canvas:{
+        scale:2, useCORS:true, backgroundColor:'#ffffff', scrollX:0, scrollY:0,
+        onclone:doc => {
+          const paper = doc.getElementById(paperId);
+          if (paper) paper.style.boxShadow = 'none';
+        },
+      },
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['tr','.invoice-bank']},
+    }).from($(paperId));
+    if (receipt || !window.nslSaveCasePdf) {
+      await pdf.save();
+      status('PDFを保存しました。');
+      return;
+    }
+    const file = await pdf.outputPdf('blob');
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      status(await window.nslSaveCasePdf('invoice', file, filename));
+    } catch (error) {
+      status(error.message + ' ダウンロードしたPDFは案件修正から添付できます。');
+    }
+  } catch {
+    status('PDFを保存できませんでした。印刷ボタンから「PDFに保存」を選択してください。');
+  } finally {
+    button.disabled = false;
+  }
+};
 // Estimate import stays in the browser; uploaded PDFs are not sent to a server.
 let importedQuote=null;
 function importStatus(message,kind=''){const el=$('import-status');el.textContent=message;el.className='import-status '+kind;}

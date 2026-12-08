@@ -1131,6 +1131,7 @@
   </svg>
 </button>
 
+<script src="assets/case-pdf-bridge-20261208.js"></script>
 <script>
   var MAIL_API_STORAGE_KEY = "nslMailApiUrl";
   var DEFAULT_MAIL_API_URL = "https://script.google.com/macros/s/AKfycbx9T7ktTqkXVU6KFaaZ0VyseXx-_b72ttPUF8Hrbkq2NH8cCxStvRoGSex6oa5i5pFF/exec";
@@ -1953,6 +1954,17 @@
     setStorageStatus("PDFを作成しています…");
     try {
       var blob = await createPdfBlob(element, fileName);
+      if (window.nslSaveCasePdf) {
+        try {
+          var message = await window.nslSaveCasePdf(isContract ? "contract" : "quote", blob, safeFileName(fileName));
+          downloadBlob(blob, fileName);
+          setStorageStatus(message);
+        } catch (error) {
+          downloadBlob(blob, fileName);
+          setStorageStatus(error.message + " ダウンロードしたPDFは案件修正から添付できます。");
+        }
+        return;
+      }
       if (!nslBaseDirectoryHandle && window.showDirectoryPicker) {
         var selected = await chooseNslFolder();
         if (!selected) return;
