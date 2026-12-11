@@ -28,7 +28,7 @@
 <label>敬称<select id="honorific"><option>御中</option><option>様</option><option value="">なし</option></select></label>
 <label>書類番号<input id="number" required maxlength="60"></label>
 <label>発行日<input id="issueDate" type="date" required></label>
-<label id="due-field">お支払い期限<input id="dueDate" type="date" required></label>
+<label id="due-field"><span id="due-label">お支払い期限</span><input id="dueDate" type="date" required></label>
 <label class="wide"><span id="subject-label">件名</span><input id="subject" maxlength="100" placeholder="アプリ導入サポート費など"></label>
 </div>
 <h3>明細</h3><div id="items-editor"></div><div class="actions"><button type="button" id="add-item" class="secondary">＋ 明細を追加</button></div>
@@ -62,7 +62,7 @@
 <div class="invoice-subject">件名 : <span id="p-subject"></span></div>
 <p class="invoice-greeting" id="p-greeting">明細は下記のとおりです。</p>
 <div class="invoice-total-top"><span id="p-total-label">金額（税込）</span><span id="p-total-top"></span></div>
-<div class="invoice-due" id="p-due-row">お支払い期限 : <span id="p-due"></span></div>
+<div class="invoice-due" id="p-due-row"><span id="p-due-label">お支払い期限</span> : <span id="p-due"></span></div>
 <div class="invoice-table-area"><table class="invoice-items"><colgroup><col><col><col><col></colgroup><thead><tr><th>品番・品名</th><th>数量</th><th>単価</th><th>金額</th></tr></thead><tbody id="p-items"></tbody></table>
 <table class="invoice-sums"><tbody><tr><th>小計</th><td id="p-subtotal"></td></tr><tr><th>消費税 (<span id="p-rate"></span>%)</th><td id="p-tax"></td></tr><tr><th>合計</th><td id="p-total"></td></tr></tbody></table>
 <div class="invoice-bank" id="p-bank-row"><strong>お振込先：</strong><br><span id="p-bank"></span></div></div>
@@ -111,6 +111,8 @@ const DRAFT_KEY='nsl-invoice-draft-v1';
 const ISSUER_KEY='nsl-invoice-issuer-v1';
 const issuerContactFields=['issuerAddress','issuerPhone','bank','issuerRepresentative'];
 const issuerRegistration='T5810812888551';
+const monthlySubject='月額保守料（1ヶ月分）';
+const monthlyItemPrefix='[月額保守料・1ヶ月分] ';
 
 function readIssuerSettings(){
   for(const key of [ISSUER_KEY,DRAFT_KEY]){
@@ -156,13 +158,15 @@ $('save-issuer').onclick=()=>{
   status('発行元・振込先をこのブラウザーに保存しました。');
 };
 let items=[{name:'',quantity:1,price:0}];
+let maintenanceOnly=false;
+const dueLabel=()=>maintenanceOnly?'次回引き落とし日':'お支払い期限';
 const localDate=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 const jpDate=value=>{const parts=String(value||'').split('-');return parts.length===3?`${Number(parts[0])}年${Number(parts[1])}月${Number(parts[2])}日`:'';};
 const fmt=n=>Number(n).toLocaleString('ja-JP',{maximumFractionDigits:2});
 const text=(id,value)=>{$(id).textContent=value;};
 const status=message=>text('status',message);
 function numberFor(date){return date.replaceAll('-','')+'-'+String(Date.now()).slice(-6);}
-function newInvoice(){const now=new Date();$('recipient').value='';$('honorific').value=$('documentType').value==='receipt'?'様':'御中';$('subject').value='';$('issueDate').value=localDate(now);$('dueDate').value=$('documentType').value==='receipt'?'':localDate(new Date(now.getFullYear(),now.getMonth()+1,0));$('number').value=numberFor($('issueDate').value);items=[{name:'',quantity:1,price:0}];renderEditors();render();}
+function newInvoice(){const now=new Date();maintenanceOnly=false;$('recipient').value='';$('honorific').value=$('documentType').value==='receipt'?'様':'御中';$('subject').value='';$('issueDate').value=localDate(now);$('dueDate').value=$('documentType').value==='receipt'?'':localDate(new Date(now.getFullYear(),now.getMonth()+1,0));$('number').value=numberFor($('issueDate').value);items=[{name:'',quantity:1,price:0}];renderEditors();render();}
 function calculate(){const lines=items.map(item=>Math.round(Number(item.quantity||0)*Number(item.price||0)));const subtotal=lines.reduce((a,b)=>a+b,0);const tax=Math[$('taxRounding').value==='round'?'round':'floor'](subtotal*Number($('taxRate').value||0)/100);return {lines,subtotal,tax,total:subtotal+tax};}
 function renderEditors(){const container=$('items-editor');container.replaceChildren();items.forEach((item,index)=>{const div=document.createElement('div');div.className='item-editor';const head=document.createElement('div');head.className='item-head';const title=document.createElement('strong');title.textContent=`明細 ${index+1}`;const remove=document.createElement('button');remove.type='button';remove.className='remove';remove.textContent='削除';remove.setAttribute('aria-label',`明細${index+1}を削除`);remove.onclick=()=>{items.splice(index,1);renderEditors();render();};head.append(title,remove);const fields=document.createElement('div');fields.className='item-fields';[['name','品番・品名','text'],['quantity','数量','number'],['price','単価（税抜・割引はマイナス）','number']].forEach(([key,labelText,type])=>{const label=document.createElement('label');label.append(document.createTextNode(labelText));const input=document.createElement('input');input.type=type;input.value=item[key];if(type==='number'){input.step=key==='quantity'?'0.01':'1';if(key==='quantity')input.min='0';}else input.maxLength=500;input.addEventListener('input',()=>{items[index][key]=type==='number'?Number(input.value):input.value;render();});label.append(input);fields.append(label);});div.append(head,fields);container.append(div);});}
 function renderReceipt({date, number, recipient, subtotal, tax, total, rate}) {
@@ -227,6 +231,8 @@ function render() {
   $('p-phone-row').hidden = !$('issuerPhone').value.trim();
   text('p-registration', issuerRegistration);
   text('p-subject', $('subject').value);
+  text('due-label', dueLabel());
+  text('p-due-label', dueLabel());
   text('p-due', jpDate($('dueDate').value));
   $('p-due-row').hidden = !$('dueDate').value;
   text('p-bank', $('bank').value);
@@ -251,15 +257,31 @@ function render() {
   }
 }
 function valid(){if(!$('invoice-form').reportValidity())return false;if(!items.length||!items.some(item=>item.name.trim()&&Number(item.quantity)>0)){status('品番・品名と数量を1件以上入力してください。');return false;}if(items.some(item=>!item.name.trim()||!Number.isFinite(Number(item.quantity))||Number(item.quantity)<=0||!Number.isFinite(Number(item.price)))){status('すべての明細に品番・品名と0より大きい数量、単価を入力してください。');return false;}render();return true;}
-function snapshot(){return {version:1,fields:Object.fromEntries(fieldIds.map(id=>[id,$(id).value])),items:items.map(item=>({...item}))};}
+function snapshot(){return {version:1,fields:Object.fromEntries(fieldIds.map(id=>[id,$(id).value])),items:items.map(item=>({...item})),maintenanceOnly};}
 $('invoice-form').addEventListener('submit',event=>event.preventDefault());
 fieldIds.forEach(id=>$(id).addEventListener('input',render));
 $('documentType').addEventListener('change',render);
 $('add-item').onclick=()=>{items.push({name:'',quantity:1,price:0});renderEditors();render();};
 $('save-draft').onclick=()=>{try{localStorage.setItem(DRAFT_KEY,JSON.stringify(snapshot()));status('このブラウザーに下書きを保存しました。');}catch{status('このブラウザーでは下書きを保存できません。PDF保存をご利用ください。');}};
-$('load-draft').onclick=()=>{try{const raw=localStorage.getItem(DRAFT_KEY);if(!raw){status('保存した下書きがありません。');return;}const data=JSON.parse(raw);if(data.version!==1||!Array.isArray(data.items)||data.items.length>100)throw Error();if(!confirm('入力内容を保存済みの下書きに置き換えますか？'))return;fieldIds.forEach(id=>{if(id!=='issuer'&&!issuerContactFields.includes(id)&&typeof data.fields?.[id]==='string')$(id).value=data.fields[id];});items=data.items.map(item=>({name:String(item.name||''),quantity:Number(item.quantity)||0,price:Number(item.price)||0}));renderEditors();render();status('下書きを読み込みました。');}catch{status('下書きを読み込めませんでした。');}};
+$('load-draft').onclick=()=>{
+  try{
+    const raw=localStorage.getItem(DRAFT_KEY);
+    if(!raw){status('保存した下書きがありません。');return;}
+    const data=JSON.parse(raw);
+    if(data.version!==1||!Array.isArray(data.items)||data.items.length>100)throw Error();
+    if(!confirm('入力内容を保存済みの下書きに置き換えますか？'))return;
+    fieldIds.forEach(id=>{if(id!=='issuer'&&!issuerContactFields.includes(id)&&typeof data.fields?.[id]==='string')$(id).value=data.fields[id];});
+    items=data.items.map(item=>({name:String(item.name||''),quantity:Number(item.quantity)||0,price:Number(item.price)||0}));
+    maintenanceOnly=data.maintenanceOnly??(
+      String(data.fields?.subject??'').trim().endsWith(monthlySubject)||
+      (items.length>0&&items.every(item=>item.name.startsWith(monthlyItemPrefix)))
+    );
+    renderEditors();render();status('下書きを読み込みました。');
+  }catch{status('下書きを読み込めませんでした。');}
+};
 $('sample').onclick=()=>{
   if(!confirm('入力内容を見本に置き換えますか？'))return;
+  maintenanceOnly=false;
   if ($('documentType').value === 'receipt') {
     $('recipient').value = 'サンプル会社';
     $('honorific').value = '様';
@@ -417,7 +439,7 @@ function invoiceLinesFromEstimate(quote,billing){
   const rows=[];
   const add=(source,prefix)=>source.forEach(item=>rows.push({name:prefix+item.name+(item.unit&&item.unit!=='件'&&!/^\d+(?:\.\d+)?$/.test(item.unit)?'（単位：'+item.unit+'）':''),quantity:item.quantity,price:item.price}));
   if(initial){add(quote.initialItems,'');if(quote.discount)rows.push({name:'見積書の割引（税抜）',quantity:1,price:-quote.discount});}
-  if(monthly)add(quote.monthlyItems,'[月額保守料・1ヶ月分] ');
+  if(monthly)add(quote.monthlyItems,monthlyItemPrefix);
   return rows;
 }
 function showInvoiceWorkspace(){const workspace=$('invoice-workspace');workspace.hidden=false;workspace.scrollIntoView({behavior:'smooth',block:'start'});}
@@ -427,8 +449,9 @@ function applyImportedEstimate(){
   const next=invoiceLinesFromEstimate(importedQuote,billing);
   if(!next.length){importStatus('この見積書には選択した請求対象の明細がありません。','error');return;}
   items=next;
+  maintenanceOnly=billing==='monthly';
   $('recipient').value=importedQuote.recipient;$('honorific').value=importedQuote.honorific;
-  $('subject').value=(importedQuote.orderNo?'見積番号 '+importedQuote.orderNo+' / ':'')+({initial:'制作・サービス費',monthly:'月額保守料（1ヶ月分）',both:'制作・サービス費・月額保守料1ヶ月分'})[billing];
+  $('subject').value=(importedQuote.orderNo?'見積番号 '+importedQuote.orderNo+' / ':'')+({initial:'制作・サービス費',monthly:monthlySubject,both:'制作・サービス費・月額保守料1ヶ月分'})[billing];
   $('taxRate').value='10';$('taxRounding').value='round';
   const expected=(billing!=='monthly'?importedQuote.initialTotal:0)+(billing!=='initial'?importedQuote.monthlyTotal:0);
   const expectedTax=(billing!=='monthly'?importedQuote.initialTax:0)+(billing!=='initial'?importedQuote.monthlyTax:0);
@@ -438,7 +461,7 @@ function applyImportedEstimate(){
   const calculated=calculate();
   const warnings=[...importedQuote.warnings];
   if(calculated.total!==expected)warnings.push('見積の請求対象合計は'+fmt(expected)+'円、現在の請求合計は'+fmt(calculated.total)+'円です。税額・明細を確認して修正してください。');
-  importStatus('見積書を反映しました。宛名・明細・発行日・お支払い期限を確認し、PDFを保存してください。'+(warnings.length?' '+warnings.join(' '):''),warnings.length?'warning':'done');
+  importStatus('見積書を反映しました。宛名・明細・発行日・'+dueLabel()+'を確認し、PDFを保存してください。'+(warnings.length?' '+warnings.join(' '):''),warnings.length?'warning':'done');
 }
 function estimatePdfLines(entries) {
   const rows = [];
