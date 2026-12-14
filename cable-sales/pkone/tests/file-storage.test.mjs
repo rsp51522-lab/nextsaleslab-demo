@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 for (const filename of ['app-20260930-1825.js','app.js']) {
  const source=await readFile(new URL(`../${filename}`,import.meta.url),'utf8');
- const helpers=source.slice(source.indexOf('function readItem('),source.indexOf('function deleteItem('));
+ const helpers=source.slice(source.indexOf('function readItem('),source.indexOf('function fileLabel('));
  function setup() {
   const records=new Map();
   const db={transaction() {

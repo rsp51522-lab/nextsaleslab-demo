@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {readOpDetails} from '../op-details.js';
 const source=await readFile(new URL('../app-20260930-1825.js',import.meta.url),'utf8');
-const functions=source.slice(source.indexOf('function annualRepCounts('),source.indexOf('const fiscalMonths='));
+const functions=source.slice(source.indexOf('function annualRepCounts('),source.indexOf('function sizeViewSummary('));
 const update=source.slice(source.indexOf('function updateAnnualRepCounts('),source.indexOf('async function updateAnnual('));
 const names=['浅野','小林','西沢','遠藤'];
 function fixture(){

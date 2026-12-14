@@ -28,16 +28,46 @@
     @media(min-width:901px) and (max-width:1150px){.inputs{grid-template-columns:repeat(2,1fr)}.progress-layout{grid-template-columns:1fr}}
     @media(max-width:600px){#period-progress{grid-template-columns:repeat(3,minmax(180px,1fr));overflow-x:auto;padding-bottom:6px}.period-card{padding:12px}.period-card dl>div{flex-wrap:wrap;gap:2px 8px}.period-card dd{font-size:18px}.period-card h3 span{display:block;margin-left:0}}
     @media(max-width:850px){.inputs,.grid,.progress-layout,.this-month,.maintenance-details{grid-template-columns:1fr}.toolbar{align-items:stretch}.toolbar .primary{width:100%}#sales-view table{font-size:17px}.shell .kpi-grid .stat strong{font-size:30px}}
+  #archive{margin:14px 0 10px;background:#fff;border:1px solid #cedfeb;border-radius:12px;padding:12px 16px;font-size:15px}
+    #archive summary{cursor:pointer;font-weight:700;line-height:1.6}
+    #archive-months{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:12px 0}
+    #archive button,.restore-label{font:inherit;font-weight:700;cursor:pointer;color:#17365d;background:#fff;border:1px solid #adbfce;border-radius:7px;padding:7px 10px}
+    #archive-months button{min-width:0;padding:6px 0}
+    #archive-months span{display:block;font-size:12px;margin-top:3px}
+    #archive-months .complete{background:#e8f5f1;color:#106055;border-color:#8bbdaf}
+    #archive-months .partial{background:#fff5df;color:#835309}
+    #archive-months .missing{color:#657888;background:#f5f7fa}
+    #archive-months [aria-pressed=true]{outline:2px solid #17365d;outline-offset:0}
+    #archive .archive-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .restore-label input{position:absolute;width:1px;height:1px;opacity:0}
+    .restore-label:focus-within{outline:2px solid #17365d}
+    .maintenance-period h2{text-align:center;font-size:26px;line-height:1.4;margin:4px 0 10px}
+    .maintenance-period h2 span{display:inline-block;font-size:17px;color:#476784;margin-left:12px}
+    .maintenance-period .coverage{text-align:center;color:#476784;font-size:15px;margin:-4px 0 12px}
+    .maintenance-period .coverage:empty{display:none}
+    #maintenance-periods .maintenance-period{border-top:1px solid #bdcfdd;padding-top:18px;margin-top:24px}
+    #maintenance .pt-row>*{font-weight:700;background:#e8f5f1;color:#125c55;padding:7px 8px}
+    #maintenance .pt-row th{border-radius:6px 0 0 6px}
+    #maintenance .pt-row td{border-radius:0 6px 6px 0}
+    #maintenance .pt-help{text-align:center;margin:10px 0 0;font-size:15px;color:#476784}
+    @media(max-width:1150px){#archive-months{grid-template-columns:repeat(6,1fr)}}
+    @media(max-width:1050px){#maintenance .maintenance-details{grid-template-columns:1fr}}
+    @media(max-width:600px){#archive-months{grid-template-columns:repeat(4,1fr)}.maintenance-period h2 span{display:block;margin-left:0}#maintenance .stat{padding:10px 6px}#maintenance .stat strong{font-size:24px}#maintenance .maintenance-details .card{padding:12px}#maintenance th,#maintenance td{padding:5px 4px}#maintenance table{font-size:16px}#archive{padding:10px}.maintenance-period h2{font-size:23px}}
   </style>
 </head>
 <body><main class="shell">
-  <header><div class="brand"><span class="mark">NSL</span><span>PKONE 月末実績</span></div><div class="toolbar"><label>年度 <select id="year"></select></label><label>月 <select id="month"><option value="9">9月</option></select></label><button id="save" class="primary" disabled>保存済み年間ファイルをダウンロード</button></div></header>
+  <header><div class="brand"><span class="mark">NSL</span><span>PKONE 月末実績</span></div><div class="toolbar"><label>年度 <select id="year"></select></label><label>月 <select id="month"></select></label><button id="save" class="primary" disabled>保存済み年間ファイルをダウンロード</button></div></header>
   <div id="file-imports" class="sidebar-imports"><h3>ファイル選択</h3>
     <label class="input-card"><strong>① 営業実績管理表 (.xls)</strong><input id="sales" type="file" accept=".xls"><span class="file-choose">ファイルを選択</span><p id="sales-name">未選択</p></label>
     <label class="input-card"><strong>② 月次確定ファイル (.xlsx)</strong><input id="confirmed" type="file" accept=".xlsx"><span class="file-choose">ファイルを選択</span><p id="confirmed-name">未選択</p></label>
     <label class="input-card"><strong>③ 年間ファイル (.xlsx)</strong><input id="annual" type="file" accept=".xlsx"><span class="file-choose">ファイルを選択</span><p id="annual-name">未選択</p></label>
-    <p class="sidebar-help">取り込むと自動保存し、年間ファイルも更新します。同じ月に新しいファイルを選ぶと差し替わります。</p>
+    <p class="sidebar-help">①②は月別、③は年度別にこのブラウザに保管します。同じ枠に選び直すと差し替わります。</p>
   </div>
+  <details id="archive"><summary id="archive-label">年度の保管状況</summary>
+    <div id="archive-months" aria-label="月別の保管状況"></div>
+    <div class="archive-tools"><button type="button" id="backup">年度をZIPで保存</button><label class="restore-label">ZIPから復元<input type="file" id="restore" accept=".zip"></label></div>
+    <p class="sub">月を選ぶと①営業・②確定の保管内容を確認できます。③年間は6月〜翌5月で共通です。ブラウザのデータを消す前にZIPで保存してください。復元時は未保管の枠だけを追加します。</p>
+  </details>
   <p id="status" class="notice" role="status">目次から年間ファイルを選んでください。</p>
   <p id="empty-view" class="card" hidden>この月のデータがありません。目次からファイルを選んでください。営業とメンテには自動反映されます。</p>
   <section id="result" hidden>
@@ -49,7 +79,7 @@
       <div id="period-progress" role="region" aria-label="上期・下期・年間の実績"></div>
       </div>
       <div class="progress-layout"><div class="card overall-chart"><h3>全体売上・営業・メンテの月別推移</h3><div id="monthly-progress"></div></div><div class="chart-stack"><div class="card chart-box"><h3>営業の月別真水実績</h3><p class="sub">獲得真水からキャンセル真水を引いた実績</p><div id="fresh-chart"></div></div><div class="card chart-box"><h3>メンテの月別PT</h3><p class="sub">年間ファイルのメンテPTを表示</p><div id="pt-chart"></div><p id="pt-note" class="chart-note"></p></div></div></div>
-      <p class="sub">全体売上の月間目標は450万円です。上期は6〜11月、下期は12〜5月。年間ファイルの入力済み月を表示し、確定ファイルを読み込んだ月は確定値を優先します。未入力月はグラフに表示しません。</p>
+      <p class="sub">全体売上の月間目標は450万円です。上期は6〜11月、下期は12〜5月。年間ファイルの入力値を優先し、未入力月は月次確定ファイルで補います。未入力月はグラフに表示しません。</p>
     </section>
     <section id="sales-view" class="view" hidden>
       <div id="sales-summary">
@@ -65,10 +95,12 @@
       </div>
     </section>
     <section id="maintenance" class="view" hidden>
-      <h2>メンテ実績</h2><div class="grid kpi-grid"><div class="stat"><span>メンテの合計売上</span><strong id="maintenance-kpi"></strong></div><div class="stat"><span>栃木</span><strong id="tochigi-kpi"></strong></div><div class="stat"><span>古河</span><strong id="koga-kpi"></strong></div></div>
-      <div class="maintenance-details"><div class="card"><h3>栃木</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数・時間</th><th>確定売上</th></tr></thead><tbody id="tochigi-rows"></tbody></table></div></div><div class="card"><h3>古河</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数・時間</th><th>確定売上</th></tr></thead><tbody id="koga-rows"></tbody></table></div></div></div>
+      <div id="maintenance-month"></div>
+      <p class="pt-help">PT ＝ 各拠点の売上合計 ÷ 4,200円</p>
+      <div id="maintenance-periods"></div>
+      <p class="sub">実績がある月だけを集計します。下期の6月は翌年度のデータを使用します。年間実績は6月〜翌5月です。</p>
     </section>
-    <p class="sub">個人の実績・戸建真水・キャンセル真水は年間ファイルの入力値を優先して表示します。担当売上は月次確定ファイル、OP件数は営業実績管理表から読み込みます。保存した年間ファイルはExcelで開くと数式が再計算されます。</p>
+    <p id="sales-help" class="sub">個人の実績・戸建真水・キャンセル真水は年間ファイルの入力値を優先して表示します。担当売上は月次確定ファイル、OP件数は営業実績管理表から読み込みます。保存した年間ファイルはExcelで開くと数式が再計算されます。</p>
     <div id="warning" class="warning" hidden></div>
   </section>
-</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261203-maintenance-layout-v8"></script></body></html>
+</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261214-archive-v1"></script></body></html>

@@ -1,7 +1,8 @@
 const columns=['N','O','P','Q','R','S'];
 const names=['浅野','小林','西沢','遠藤'];
 export function readOpDetails(map,normalizeName){
- const counts=row=>columns.map(col=>{
+ const source=map.J57==='電話'?['J','K','L','M','N','O']:columns;
+ const counts=row=>source.map(col=>{
   const raw=map[`${col}${row}`];
   if(raw===undefined||raw===null||String(raw).trim()==='')return 0;
   const number=Number(raw);
@@ -12,7 +13,13 @@ export function readOpDetails(map,normalizeName){
   const name=normalizeName(map[`B${row}`]);
   if(names.includes(name))rows[name]=counts(row);
  }
- return {rows,total:counts(58)};
+ const total=counts(58);
+ source.forEach((col,i)=>{
+  if(String(map[col+'58']??'').trim()!=='')return;
+  const values=names.map(name=>rows[name]?.[i]);
+  total[i]=values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;
+ });
+ return {rows,total};
 }
 export function opDetailsRows(data){
  const cells=values=>columns.map((_,i)=>`<td>${values?.[i]===undefined?'未取込':values[i]===null?'要確認':values[i]}</td>`).join('');
