@@ -64,7 +64,6 @@ export function renderSelectedMonth({$,yen,current,kpis,preview}){
  note.textContent=info.join('');
  note.hidden=!info.length;
  drawGoal($,'goal',v.total,monthlyTarget,month+'月 目標達成率',yen,'450万円',v.provisional,v.invalidMaintenance);
- drawGoal($,'team-sales',v.sales,3250000,month+'月 営業売上',yen,'325万円',v.salesPreview);
  drawGoal($,'team-id',v.fresh,20*4,month+'月 真水実績',n=>n+' ID','80 ID',v.freshPreview);
  const ptText=n=>points.format(n)+' PT';
  const rows=[
