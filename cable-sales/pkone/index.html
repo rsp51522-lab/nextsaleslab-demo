@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <title>PKONE 月末実績</title>
+  <link rel="manifest" href="./manifest.webmanifest?v=pkone1">
+  <link rel="icon" type="image/png" sizes="192x192" href="./pkone-192.png"><link rel="apple-touch-icon" href="./pkone-192.png"><title>PKONE 月末実績</title>
   <link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../sidebar.css">
   <link rel="stylesheet" href="./inbox.css?v=closing2">
   <style>
@@ -69,13 +69,49 @@
   </style>
 </head>
 <body><main class="shell">
-  <header><div class="brand"><span class="mark">NSL</span><span>PKONE 月末実績</span></div><div class="toolbar"><label>年度 <select id="year"></select></label><label>月 <select id="month"></select></label><button id="save" class="primary" disabled>年間ファイルをダウンロード</button></div></header>
+  <header><div class="brand"><img src="./pkone-192.png" width="42" height="42" alt="" style="border-radius:8px;flex:none"><span>PKONE 月末実績</span></div><div class="toolbar"><label>年度 <select id="year"></select></label><label>月 <select id="month"></select></label><button id="save" class="primary" disabled>年間ファイルをダウンロード</button></div></header>
   <div id="file-imports" class="sidebar-imports"><h3>ファイル選択</h3>
     <label class="input-card"><strong>① 営業実績管理表 (.xls)</strong><input id="sales" type="file" accept=".xls"><span class="file-choose">ファイルを選択</span><p id="sales-name">未選択</p></label>
     <label class="input-card"><strong>② 月次確定ファイル (.xlsx)</strong><input id="confirmed" type="file" accept=".xlsx"><span class="file-choose">ファイルを選択</span><p id="confirmed-name">未選択</p></label>
     <label class="input-card"><strong>③ 年間ファイル (.xlsx)</strong><input id="annual" type="file" accept=".xlsx"><span class="file-choose">ファイルを選択</span><p id="annual-name">未選択</p></label>
     <p class="sidebar-help">①②は月別、③は年度別にこのブラウザに保管します。同じ枠に選び直すと差し替わります。</p>
   </div>
+  <p id="status" class="notice" role="status">目次から年間ファイルを選んでください。</p>
+  <p id="empty-view" class="card" hidden>この月のデータがありません。目次からファイルを選んでください。営業とメンテには自動反映されます。</p>
+  <section id="result" hidden>
+    <section id="dashboard" class="view">
+      <div id="dashboard-summary">
+      <h2>ダッシュボード</h2>
+      <div class="grid kpi-grid"><div class="stat"><span>選択月の確定売上</span><strong id="total"></strong></div><div class="stat"><span>営業売上</span><strong id="sales-total"></strong></div><div class="stat"><span>メンテ売上</span><strong id="maintenance-total"></strong></div></div>
+      <div id="this-month-summary" class="this-month"></div>
+      <div id="period-progress" role="region" aria-label="上期・下期・年間の実績"></div>
+      </div>
+      <div class="progress-layout"><div class="card overall-chart"><h3>全体売上・営業・メンテの月別推移</h3><div id="monthly-progress"></div></div><div class="chart-stack"><div class="card chart-box"><h3>営業の月別真水実績</h3><p class="sub">獲得真水からキャンセル真水を引いた実績</p><div id="fresh-chart"></div></div><div class="card chart-box"><h3>メンテの月別PT</h3><p class="sub">年間ファイルのメンテPTを表示</p><div id="pt-chart"></div><p id="pt-note" class="chart-note"></p></div></div></div>
+      <p class="sub">全体売上の月間目標は450万円です。上期は6〜11月、下期は12〜5月。②から再登録した月は修正済みの値を③の更新版に反映します。未入力月はグラフに表示しません。</p>
+    </section>
+    <section id="sales-view" class="view" hidden>
+      <div id="sales-summary">
+      <h2>営業実績</h2>
+      <p id="sales-preview-note" hidden><strong>営業速報</strong><span id="sales-preview-message"></span></p>
+      <div class="grid kpi-grid"><div class="stat"><span>営業の合計売上</span><strong id="sales-kpi"></strong></div><div class="stat"><span>真水実績合計</span><strong id="shared-kpi"></strong></div><div class="stat"><span>真水獲得合計</span><strong id="existing-kpi"></strong></div></div>
+      <div id="sales-breakdown">
+      <div class="card" id="sales-categories"><h3>売上区分</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数</th><th id="category-sales-label">売上</th></tr></thead><tbody id="sales-rows"></tbody></table></div></div>
+      <div id="sales-details">
+      <div class="card" id="rep-details"><h3>担当者別</h3><div class="scroll"><table class="rep-table"><thead><tr><th>担当</th><th id="rep-sales-label">担当売上</th><th>実績</th><th>戸建真水</th><th>キャンセル真水</th><th>OP件数</th></tr></thead><tbody id="reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p id="rep-source" class="sub"></p><p class="sub">担当売上は各担当のキャンセル額を控除した金額です。固定費と未配賦の差額は担当者別に含めません。</p></details></div>
+      <div class="card" id="op-details"><h3>担当者別OP実績</h3><div class="scroll" role="region" aria-label="担当者別OP実績。横にスクロールできます" tabindex="0"><table class="op-table"><thead><tr><th scope="col">担当</th><th scope="col">電話</th><th scope="col">電気</th><th scope="col">スマホ</th><th scope="col">カメラ</th><th scope="col">安心</th><th scope="col">NHK</th></tr></thead><tbody id="op-reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p class="sub" id="op-source">②月次確定ファイル・③年間ファイルから担当者別のOP件数を表示します（単位：件）。</p><p class="sub" id="op-note">合計は確定ファイルの58行目です。空欄は0件、計算エラーは「要確認」と表示します。スマホでは表を左右に動かせます。</p></details></div>
+      </div>
+      </div>
+      </div>
+    </section>
+    <section id="maintenance" class="view" hidden>
+      <div id="maintenance-month"></div>
+      <p class="pt-help">PT ＝ 各拠点の売上合計 ÷ 4,200円</p>
+      <div id="maintenance-periods"></div>
+      <p class="sub">実績がある月だけを集計します。下期の6月は翌年度のデータを使用します。年間実績は6月〜翌5月です。</p>
+    </section>
+    <p id="sales-help" class="sub">営業速報は画面上の空欄を補います。②を登録すると確定値が優先されます。速報はダッシュボードの確定売上や年間ファイルに加算されません。</p>
+    <div id="warning" class="warning" hidden></div>
+  </section>
   <section id="inbox" aria-labelledby="inbox-title">
     <div class="inbox-head"><h2 id="inbox-title">実績の自動取り込み</h2>
       <div class="inbox-buttons">
@@ -136,40 +172,4 @@
     <div class="archive-tools"><button type="button" id="backup">年度をZIPで保存</button><label class="restore-label">ZIPから復元<input type="file" id="restore" accept=".zip"></label></div>
     <p class="sub">月を選ぶと①営業・②確定の保管内容を確認できます。③年間は6月〜翌5月で共通です。ブラウザのデータを消す前にZIPで保存してください。ZIPには①と確認済みの②、③が入ります。自動作成分は書式と①から再作成します。</p>
   </details>
-  <p id="status" class="notice" role="status">目次から年間ファイルを選んでください。</p>
-  <p id="empty-view" class="card" hidden>この月のデータがありません。目次からファイルを選んでください。営業とメンテには自動反映されます。</p>
-  <section id="result" hidden>
-    <section id="dashboard" class="view">
-      <div id="dashboard-summary">
-      <h2>ダッシュボード</h2>
-      <div class="grid kpi-grid"><div class="stat"><span>選択月の確定売上</span><strong id="total"></strong></div><div class="stat"><span>営業売上</span><strong id="sales-total"></strong></div><div class="stat"><span>メンテ売上</span><strong id="maintenance-total"></strong></div></div>
-      <div id="this-month-summary" class="this-month"></div>
-      <div id="period-progress" role="region" aria-label="上期・下期・年間の実績"></div>
-      </div>
-      <div class="progress-layout"><div class="card overall-chart"><h3>全体売上・営業・メンテの月別推移</h3><div id="monthly-progress"></div></div><div class="chart-stack"><div class="card chart-box"><h3>営業の月別真水実績</h3><p class="sub">獲得真水からキャンセル真水を引いた実績</p><div id="fresh-chart"></div></div><div class="card chart-box"><h3>メンテの月別PT</h3><p class="sub">年間ファイルのメンテPTを表示</p><div id="pt-chart"></div><p id="pt-note" class="chart-note"></p></div></div></div>
-      <p class="sub">全体売上の月間目標は450万円です。上期は6〜11月、下期は12〜5月。②から再登録した月は修正済みの値を③の更新版に反映します。未入力月はグラフに表示しません。</p>
-    </section>
-    <section id="sales-view" class="view" hidden>
-      <div id="sales-summary">
-      <h2>営業実績</h2>
-      <p id="sales-preview-note" hidden><strong>営業速報</strong><span id="sales-preview-message"></span></p>
-      <div class="grid kpi-grid"><div class="stat"><span>営業の合計売上</span><strong id="sales-kpi"></strong></div><div class="stat"><span>真水実績合計</span><strong id="shared-kpi"></strong></div><div class="stat"><span>真水獲得合計</span><strong id="existing-kpi"></strong></div></div>
-      <div id="sales-breakdown">
-      <div class="card" id="sales-categories"><h3>売上区分</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数</th><th id="category-sales-label">売上</th></tr></thead><tbody id="sales-rows"></tbody></table></div></div>
-      <div id="sales-details">
-      <div class="card" id="rep-details"><h3>担当者別</h3><div class="scroll"><table class="rep-table"><thead><tr><th>担当</th><th id="rep-sales-label">担当売上</th><th>実績</th><th>戸建真水</th><th>キャンセル真水</th><th>OP件数</th></tr></thead><tbody id="reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p id="rep-source" class="sub"></p><p class="sub">担当売上は各担当のキャンセル額を控除した金額です。固定費と未配賦の差額は担当者別に含めません。</p></details></div>
-      <div class="card" id="op-details"><h3>担当者別OP実績</h3><div class="scroll" role="region" aria-label="担当者別OP実績。横にスクロールできます" tabindex="0"><table class="op-table"><thead><tr><th scope="col">担当</th><th scope="col">電話</th><th scope="col">電気</th><th scope="col">スマホ</th><th scope="col">カメラ</th><th scope="col">安心</th><th scope="col">NHK</th></tr></thead><tbody id="op-reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p class="sub" id="op-source">②月次確定ファイル・③年間ファイルから担当者別のOP件数を表示します（単位：件）。</p><p class="sub" id="op-note">合計は確定ファイルの58行目です。空欄は0件、計算エラーは「要確認」と表示します。スマホでは表を左右に動かせます。</p></details></div>
-      </div>
-      </div>
-      </div>
-    </section>
-    <section id="maintenance" class="view" hidden>
-      <div id="maintenance-month"></div>
-      <p class="pt-help">PT ＝ 各拠点の売上合計 ÷ 4,200円</p>
-      <div id="maintenance-periods"></div>
-      <p class="sub">実績がある月だけを集計します。下期の6月は翌年度のデータを使用します。年間実績は6月〜翌5月です。</p>
-    </section>
-    <p id="sales-help" class="sub">営業速報は画面上の空欄を補います。②を登録すると確定値が優先されます。速報はダッシュボードの確定売上や年間ファイルに加算されません。</p>
-    <div id="warning" class="warning" hidden></div>
-  </section>
 </main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261215-preview1"></script></body></html>
