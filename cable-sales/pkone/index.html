@@ -79,6 +79,19 @@
     #goal-rate{font:700 32px/1.2 -apple-system,sans-serif;letter-spacing:-1px}
     #goal-caption{font-size:15px;font-weight:600}
     @media(max-width:540px){.goal-layout{grid-template-columns:1fr}.goal-ring{width:160px}}
+  
+    .team-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+    .team-goals .goal-panel{padding:12px 5px;gap:5px}
+    .team-goals h3{font-size:16px;margin:0}
+    .team-goals .goal-ring{width:min(94%,144px)}
+    .team-goals .goal-ring strong{font:700 clamp(21px,2.2vw,28px)/1.2 -apple-system,sans-serif}
+    .team-caption{font-size:14px;line-height:1.5;white-space:pre-line;font-variant-numeric:tabular-nums}
+    .team-plan{grid-column:1/-1;text-align:center;font-size:14px;color:#395976;align-self:center}
+    #sales-summary .team-layout .kpi-grid{display:grid;grid-template-columns:1fr;gap:8px}
+    #sales-summary .team-layout .stat{min-width:0;padding:8px;gap:2px}
+    #sales-summary .team-layout .stat strong{font-size:clamp(22px,2vw,29px)}
+    @media(max-width:700px),(min-width:901px) and (max-width:1000px){.team-layout{grid-template-columns:1fr}}
+    @media(max-width:380px){.team-goals{grid-template-columns:1fr}}
   </style>
 </head>
 <body><main class="shell">
@@ -120,7 +133,33 @@
       <div id="sales-summary">
       <h2>営業実績</h2>
       <p id="sales-preview-note" hidden><strong>営業速報</strong><span id="sales-preview-message"></span></p>
+      <div class="goal-layout team-layout">
+      <div class="team-goals">
+      <section class="goal-panel">
+        <h3 id="team-sales-heading"></h3>
+        <div class="goal-ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke-width="14">
+            <circle cx="60" cy="60" r="51" stroke="#d5dbe2"/>
+            <circle id="team-sales-arc" cx="60" cy="60" r="51" pathLength="100" transform="rotate(-90 60 60)" stroke-dasharray="0 100"/>
+          </svg>
+          <strong id="team-sales-rate"></strong>
+        </div>
+        <div class="team-caption" id="team-sales-caption"></div>
+      </section><section class="goal-panel">
+        <h3 id="team-id-heading"></h3>
+        <div class="goal-ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke-width="14">
+            <circle cx="60" cy="60" r="51" stroke="#d5dbe2"/>
+            <circle id="team-id-arc" cx="60" cy="60" r="51" pathLength="100" transform="rotate(-90 60 60)" stroke-dasharray="0 100"/>
+          </svg>
+          <strong id="team-id-rate"></strong>
+        </div>
+        <div class="team-caption" id="team-id-caption"></div>
+      </section>
+      <div class="team-plan">稼働 4名　｜　1人あたりの月間目標　75万円・20 ID</div>
+      </div>
       <div class="grid kpi-grid"><div class="stat"><span>営業の合計売上</span><strong id="sales-kpi"></strong></div><div class="stat"><span>真水実績合計</span><strong id="shared-kpi"></strong></div><div class="stat"><span>真水獲得合計</span><strong id="existing-kpi"></strong></div></div>
+      </div>
       <div id="sales-breakdown">
       <div class="card" id="sales-categories"><h3>売上区分</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数</th><th id="category-sales-label">売上</th></tr></thead><tbody id="sales-rows"></tbody></table></div></div>
       <div id="sales-details">
@@ -199,4 +238,4 @@
     <div class="archive-tools"><button type="button" id="backup">年度をZIPで保存</button><label class="restore-label">ZIPから復元<input type="file" id="restore" accept=".zip"></label></div>
     <p class="sub">月を選ぶと①営業・②確定の保管内容を確認できます。③年間は6月〜翌5月で共通です。ブラウザのデータを消す前にZIPで保存してください。ZIPには①と確認済みの②、③が入ります。自動作成分は書式と①から再作成します。</p>
   </details>
-</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261215-ring1"></script></body></html>
+</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261216-team1"></script></body></html>

@@ -1,6 +1,6 @@
 import {checkPrices} from './sales-calc.js?v=closing2';
 import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection} from './maintenance.js?v=20261214-1';
-import {departmentMonth,monthlyTarget,renderSelectedMonth} from './dashboard.js?v=ring1';
+import {departmentMonth,monthlyTarget,renderSelectedMonth} from './dashboard.js?v=team1';
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
 import {salesPreview,renderSalesView} from './sales-preview.js?v=month1';
 import {readOpDetails} from './op-details.js?v=20261214-1';
