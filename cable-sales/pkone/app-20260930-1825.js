@@ -1,12 +1,12 @@
-import {checkPrices} from './sales-calc.js?v=closing1';
+import {checkPrices} from './sales-calc.js?v=closing2';
 import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection,yenPerPoint} from './maintenance.js?v=20261214-1';
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
 import {readOpDetails,opDetailsRows,readAnnualOpDetails,resolveOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
-import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=closing1';
-import {setupInbox} from './sync.js?v=closing1';
-import {createMaster,generateMonths,digest} from './monthly.js?v=closing1';
-import {validateTemplate} from './draft.js?v=closing1';
+import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=closing2';
+import {setupInbox} from './sync.js?v=closing2';
+import {createMaster,generateMonths,digest} from './monthly.js?v=closing2';
+import {validateTemplate} from './draft.js?v=closing2';
 const $=s=>document.querySelector(s), yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const xml=s=>new DOMParser().parseFromString(s,'application/xml');

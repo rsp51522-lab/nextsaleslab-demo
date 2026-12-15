@@ -41,3 +41,9 @@ test('prior AQ and AM layouts align both detail sheets',()=>{
  assert.deepEqual(result.cancelRecords,[{C:46388,D:'A',E:'サンプル',AP:1,AT:1}]);
  assert.equal(calculation(result,rates).summary.net,0);
 });
+test('cancellations retain both NET columns after the spacer and cover the full worksheet range',()=>{
+ const {cancel,summary}=calculation(bill([],[{AN:1,AO:2}]),rates);
+ assert.equal(Object.keys(cancel.qty).length,54);
+ assert.deepEqual(summary.missing.map(x=>x.ref),['栃木キャン!AN40','栃木キャン!AO40']);
+ assert.throws(()=>calculation(bill([],[{AK:1}]),rates),/AK/);
+});

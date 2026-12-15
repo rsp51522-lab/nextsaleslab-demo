@@ -1,6 +1,6 @@
-import {candidates,folderFiles,identify} from './inbox.js?v=closing1';
-import {validateTemplate} from './draft.js?v=closing1';
-import {createMaster} from './monthly.js?v=closing1';
+import {candidates,folderFiles,identify} from './inbox.js?v=closing2';
+import {validateTemplate} from './draft.js?v=closing2';
+import {createMaster} from './monthly.js?v=closing2';
 
 const $=selector=>document.querySelector(selector);
 const folderKey='pkone:inbox-directory';

@@ -1,4 +1,4 @@
-import {column} from './inbox.js?v=closing1';
+import {column} from './inbox.js?v=closing2';
 
 // Master keys refer to the AR layout. Work in the compact 栃木PK layout.
 const label=x=>String(x??'').normalize('NFKC').replace(/\s/g,'');
@@ -46,7 +46,7 @@ export function calculation(sales,prices){
   const list=cancel?sales.cancelRecords:sales.records;
   const rates={},qty={},amount={},titles=cancel?sales.cancelNetwork:sales.network;
   for(const [offset,pk] of productCols.entries()){
-   const i=offset+10,col=cancel&&i<41?column(i-2):pk,title=titles?.[col];
+   const i=offset+10,col=cancel&&i<38?column(i-2):pk,title=titles?.[col];
    const price=tariff(prices,i,title);
    if(list.some(row=>row[col]!=null&&(!Number.isFinite(row[col])||row[col]<0)))throw Error((cancel?'キャンセル':'営業')+'の'+col+'列に数値以外または負の件数があります。');
    qty[col]=quantity(list,col);
@@ -56,6 +56,11 @@ export function calculation(sales,prices){
    }
    rates[col]=price;
    amount[col]=qty[col]*(price??0);
+  }
+  // AK:AL are unused spacers between the assisted NET services in cancellations.
+  if(cancel)for(const c of ['AK','AL']){
+   if(list.some(row=>row[c]))throw Error('栃木キャン '+c+'列のサービスを確認してください。');
+   qty[c]=0;rates[c]=undefined;amount[c]=0;
   }
   return {qty,rates,amount,total:sum(Object.keys(amount),c=>amount[c])};
  }

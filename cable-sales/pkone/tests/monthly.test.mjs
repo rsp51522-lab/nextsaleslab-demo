@@ -59,7 +59,7 @@ test('generation waits for a format and never uses an approved month as a blank 
 test('identical files reuse the saved draft, changed inputs invalidate it, wrong months are isolated',async()=>{
  const format=file(masterName),report=file('report.xls');
  const hash=async input=>Buffer.from(await crypto.subtle.digest('SHA-256',await input.arrayBuffer())).toString('hex');
- const saved={version:['sales1',await hash(new Blob(['[]'])),await hash(format),await hash(report)].join('/'),data:new ArrayBuffer(4)};
+ const saved={version:['sales2',await hash(new Blob(['[]'])),await hash(format),await hash(report)].join('/'),data:new ArrayBuffer(4)};
  const store=new Map([[masterKey,format],['2028:2:sales',report],['2028:2:generated',saved],['2028:3:sales',report]]);
  const refresh=()=>generateMonths({fy:2028,months:[2,3],keys:new Set(store.keys()),
   readItem:async key=>store.get(key),writeItem:()=>assert.fail('no writes'),

@@ -1,8 +1,8 @@
-import {localRates} from './sales-calc.js?v=closing1';
+import {localRates} from './sales-calc.js?v=closing2';
 // Work only on a private copy of the standard eight-sheet PKONE workbook.
-import {buildDraft,validateTemplate} from './draft.js?v=closing1';
+import {buildDraft,validateTemplate} from './draft.js?v=closing2';
 
-import {masterKey,masterName} from './inbox.js?v=closing1';
+import {masterKey,masterName} from './inbox.js?v=closing2';
 const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const serialize=node=>new XMLSerializer().serializeToString(node);
@@ -207,7 +207,7 @@ export async function generateMonths({fy,months,keys,readItem,writeItem,loadBook
    const template=local||common;
    if(!template)continue;
    const file=await readItem(prefix+'sales');
-   const version=['sales1',rateKey,local?await digest(local):commonHash,await digest(file)].join('/');
+   const version=['sales2',rateKey,local?await digest(local):commonHash,await digest(file)].join('/');
    const key=prefix+'generated';
    const old=await readItem(key);
    if(old?.version===version&&old.data instanceof ArrayBuffer){generated.set(m,old);continue;}

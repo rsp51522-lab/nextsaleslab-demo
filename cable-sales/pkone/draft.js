@@ -1,5 +1,5 @@
-import {writeSales} from './sales-calc.js?v=closing1';
-import {column} from './inbox.js?v=closing1';
+import {writeSales} from './sales-calc.js?v=closing2';
+import {column} from './inbox.js?v=closing2';
 
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const normalize=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'');
