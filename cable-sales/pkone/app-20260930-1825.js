@@ -2,10 +2,10 @@ import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection,yenP
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
 import {readOpDetails,opDetailsRows,readAnnualOpDetails,resolveOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
-import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=monthly2';
-import {setupInbox} from './sync.js?v=monthly2';
-import {createMaster,generateMonths} from './monthly.js?v=monthly2';
-import {validateTemplate} from './draft.js?v=monthly2';
+import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=monthly3';
+import {setupInbox} from './sync.js?v=monthly3';
+import {createMaster,generateMonths} from './monthly.js?v=monthly3';
+import {validateTemplate} from './draft.js?v=monthly3';
 const $=s=>document.querySelector(s), yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const xml=s=>new DOMParser().parseFromString(s,'application/xml');

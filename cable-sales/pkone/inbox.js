@@ -56,31 +56,43 @@ export function column(i){
  return label;
 }
 
-// AJ:AL are followed by two empty columns in the source. AO:BL shifts to AM:BJ.
-// BK, BL and BO in 栃木PK belong to the workbook's formulas.
-export function toTochigi(row){
- if([38,39].some(i=>row[i]!=null&&row[i]!==''&&row[i]!==0))throw Error('AM・AN列に未対応の値があります。転記を中止しました。');
+// The AP report matches 栃木PK. The AR report has two spare NET columns at AM:AN.
+// Check every anchor before reading rows, even if all of the NET counts are zero.
+function networkPadding(head){
+ const ap=norm(head[41])==='電話',ar=norm(head[43])==='電話';
+ if(ap&&ar)throw Error('営業実績表のAP列とAR列の両方に電話の見出しがあります。');
+ const gap=ap?0:2;
+ for(const [i,label] of [[1,'契約日'],[4,'担当'],[5,'名前'],[10,'TV'],[25,'NET'],
+  [41+gap,'電話'],[45+gap,'NHK'],[62+gap,'戸建真水合計'],[63+gap,'マンション真水合計']]){
+  if(norm(head[i])!==label)throw Error('営業実績表の列配置が異なります。'+column(i)+'列を確認してください。');
+ }
+ return gap;
+}
+
+// Traverse destination columns. BK, BL and BO belong to the workbook's formulas.
+export function toTochigi(row,gap=2){
+ if(gap&&[38,39].some(i=>row[i]!=null&&row[i]!==''&&row[i]!==0))throw Error('AM・AN列に未対応の値があります。転記を中止しました。');
  const item={};
- for(let i=1;i<=67;i++){
-  if([38,39,64,65].includes(i)||row[i]==null||row[i]==='')continue;
-  item[column(i<38?i:i-2)]=row[i];
+ for(let i=1;i<=65;i++){
+  if(i===62||i===63)continue;
+  const value=row[i<38?i:i+gap];
+  if(value!=null&&value!=='')item[column(i)]=value;
  }
  return item;
 }
 export function snapshot(parsed,normalizeName){
- const head=parsed.cells.get(2)||[];
- for(const [i,label] of [[1,'契約日'],[4,'担当'],[5,'名前'],[10,'TV'],[25,'NET'],[43,'電話'],[47,'NHK'],[64,'戸建真水合計'],[65,'マンション真水合計']]){
-  if(norm(head[i])!==label)throw Error('営業実績表の列配置が異なります。'+column(i)+'列を確認してください。');
- }
+ const gap=networkPadding(parsed.cells.get(2)||[]);
+ const freshCol=62+gap;
  const reps=Object.create(null),records=[],dates=[];
  const rep=name=>reps[normalizeName(name)]??={rows:0,fresh:0,cancel:0,op:0};
  for(const [i,row] of parsed.cells){
   if(i<5||!Number.isFinite(row[1]))continue;
-  if(!norm(row[4])||!norm(row[5])||!Number.isFinite(row[64]))throw Error('営業実績表の'+(i+1)+'行目で担当・名前・戸建真水を確認してください。');
+  if(!norm(row[4])||!norm(row[5])||!Number.isFinite(row[freshCol]))throw Error('営業実績表の'+(i+1)+'行目で担当・名前・戸建真水を確認してください。');
   const x=rep(row[4]);
-  x.rows++;x.fresh+=row[64];
-  for(let col=46;col<=62;col++)x.op+=Number(row[col])||0;
-  records.push(toTochigi(row));
+  x.rows++;x.fresh+=row[freshCol];
+  // Keep the same OP range (AS:BI in 栃木PK) in both formats.
+  for(let col=44+gap;col<=60+gap;col++)x.op+=Number(row[col])||0;
+  records.push(toTochigi(row,gap));
   dates.push(new Date(Date.UTC(1899,11,30)+Math.floor(row[1])*86400000));
  }
  if(!records.length)throw Error('営業の契約行が見つかりません。');

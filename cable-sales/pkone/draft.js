@@ -1,4 +1,4 @@
-import {column} from './inbox.js?v=monthly2';
+import {column} from './inbox.js?v=monthly3';
 
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const normalize=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'');

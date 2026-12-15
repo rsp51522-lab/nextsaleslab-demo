@@ -1,7 +1,7 @@
 // Work only on a private copy of the standard eight-sheet PKONE workbook.
-import {buildDraft,validateTemplate} from './draft.js?v=monthly2';
+import {buildDraft,validateTemplate} from './draft.js?v=monthly3';
 
-import {masterKey,masterName} from './inbox.js?v=monthly2';
+import {masterKey,masterName} from './inbox.js?v=monthly3';
 const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const serialize=node=>new XMLSerializer().serializeToString(node);
