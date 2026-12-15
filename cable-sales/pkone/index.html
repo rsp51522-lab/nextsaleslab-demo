@@ -91,6 +91,45 @@
     #sales-summary .team-layout .stat{min-width:0;padding:8px;gap:2px}
     #sales-summary .team-layout .stat strong{font-size:clamp(22px,2vw,29px)}
     @media(max-width:700px),(min-width:901px) and (max-width:1000px){.team-layout{grid-template-columns:1fr}}
+    /* The toolbar belongs to the page, outside the switching reports. */
+    @media screen {
+      html{scroll-padding-top:90px}
+      .shell>header{position:sticky;top:0;z-index:10;background:#eef3f8;box-shadow:0 5px 8px -8px #17365d80}
+      .shell>header .toolbar{align-items:center}
+    }
+    /* Match the full sales overview at a 950px content height. Keep the
+       actual page scrollable for longer notes, expanded details and imports. */
+    @media screen and (min-width:1001px){
+      body:has(#sales-view:not([hidden])){zoom:clamp(.67,tan(atan2(100vh,950px)),1)}
+      #sales-summary{grid-template-columns:minmax(0,1fr)}
+      #sales-summary .team-layout .stat strong{font-size:30px}
+      #sales-summary .team-goals .goal-ring strong{font-size:28px}
+      #sales-summary .team-goals h3{font-size:16px}
+      #sales-summary .team-goals .goal-ring{width:min(94%,160px)}
+      #sales-summary .team-layout .stat{padding:7px 6px}
+      #sales-view{margin-top:12px}
+    }
+    @media screen and (min-width:1001px) and (max-width:1150px) and (max-height:790px){
+      #sales-breakdown{grid-template-columns:minmax(280px,1fr) minmax(0,1.8fr)}
+      #sales-categories{display:flex}
+      #sales-categories table{height:100%}
+      #sales-details th,#sales-details td{padding-inline:3px}
+    }
+    @media screen and (max-width:900px){
+      html{scroll-padding-top:145px}
+      main.shell{padding-top:0}
+      .shell>header{gap:6px;padding:10px 0}
+      .shell>header .brand{padding-right:94px;min-height:44px;gap:8px;font-size:16px}
+      .shell>header .brand img{width:34px;height:34px}
+      .shell>header .toolbar{gap:8px;flex-direction:row}
+      .shell>header .toolbar label,.shell>header .toolbar button{font-size:14px}
+      .shell>header .toolbar select,.shell>header .toolbar button{padding:6px}
+      .shell>header .toolbar .primary{width:auto}
+    }
+    @media screen and (max-width:520px){
+      html{scroll-padding-top:165px}
+      .shell>header .toolbar .primary{width:100%}
+    }
   </style>
 </head>
 <body><main class="shell">
