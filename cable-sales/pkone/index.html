@@ -6,7 +6,7 @@
   <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
   <title>PKONE 月末実績</title>
   <link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../sidebar.css">
-  <link rel="stylesheet" href="./inbox.css?v=20261215-1">
+  <link rel="stylesheet" href="./inbox.css?v=monthly2">
   <style>
     :root{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif}button,input,select,textarea{font-family:inherit}
     body{padding-left:280px}.shell{width:100%;max-width:none;margin:0;padding:0 clamp(24px,2vw,56px) 70px;font-size:18px}.shell .notice,.shell .warning{font-size:16px}.shell .card h3{font-size:22px}.shell .view h2{font-size:28px}.shell .kpi-grid .stat span{font-size:17px}.shell .kpi-grid .stat strong{font-size:clamp(30px,2.7vw,42px)}
@@ -75,28 +75,38 @@
       </div>
     </div>
     <p id="sync-status" role="status">「会議」または年度フォルダを選択してください。対象のExcelはこのブラウザ内で処理します。</p>
+    <div class="monthly-flow">
+      <div class="monthly-step"><span>① 営業実績管理表</span><strong id="source-state">受信待ち</strong></div>
+      <div class="monthly-step"><span>② 月次確定ファイル</span><strong id="monthly-state">書式を確認中</strong></div>
+      <div class="inbox-buttons">
+        <label class="inbox-button"><span id="master-action">確定.xlsx を書式登録</span><input type="file" id="choose-master" accept=".xlsx" disabled></label>
+        <button type="button" class="inbox-button accent" id="draft" hidden>確定.xlsx をダウンロード</button>
+      </div>
+    </div>
+    <p id="monthly-note" role="status"></p>
+    <p id="formula-warning" role="status" hidden></p>
     <details><summary>メールの自動保存とファイル名のルール</summary>
-      <p>Macの「メール」で添付を年・月別に自動保存するルールを設定します。Chrome・Edgeでは連携後、この画面を表示中に1分ごとと再表示時に確認します。Safariでは都度フォルダを選択します。</p>
-      <p>① 令和○年○月 ケーブルテレビ実績管理表.xls は同月の新しい累計で更新します。件数が減った場合は保留します。訂正は目次から個別に選択してください。</p>
-      <p>②「2026.11月確定.xlsx」と③「2026年.xlsx」などは初回に取り込みます。入力済みの売上は維持します。1〜5月は前年の年度に入ります。</p>
-      <p>「栃木PK」の明細が空の当月用ブックを「2026.11月ひな形.xlsx」などの名前で保存すると、営業速報から転記済みの下書きを取得できます。Excelで再計算し、メンテ・キャンセル・固定費も確認して「2026.11月確定.xlsx」の形式で保存してください。原本は変更しません。</p>
+      <p>Macの「メール」に「現在書類カウント」の実績管理表だけを保存するルールを設定します。Chrome・Edgeでは会議フォルダの連携後、画面表示中は1分ごとと再表示時に確認します。Safariは都度フォルダを選択します。</p>
+      <p>① 「令和○年○月 ケーブルテレビ実績管理表.xls」を月別に読み込みます。新しい累計が届いたら、①と自動作成分を更新します。件数が減る訂正は保留するので目次から個別に選択してください。</p>
+      <p>② 共通書式は一度登録すれば翌月以降も使えます。登録時に前年月の明細・月別入力・計算結果を除いたコピーをこのブラウザに保存します。当月用の空のひな形がある場合はそちらを優先します。</p>
+      <p>自動作成した「確定.xlsx」は営業明細の転記版です。Excelで再計算し、キャンセル・メンテ・固定費と合計を確認後、目次の②から登録するか「2026.11月確定.xlsx」の形式で月フォルダに保存してください。確認済みの②と③年間表の入力済み売上は維持します。</p>
     </details>
   </section>
   <section id="snapshot" class="inbox-panel" hidden>
     <div class="inbox-head"><div class="inbox-head"><h2 id="snapshot-title">営業速報</h2><span id="report-date"></span></div>
       <div class="inbox-buttons">
-        <label class="inbox-button">当月のひな形を選択<input type="file" id="choose-template" accept=".xlsx"></label>
-        <button class="inbox-button accent" type="button" id="draft" hidden>栃木PK転記済みの下書きを保存</button>
+        <label class="inbox-button">当月専用のひな形を選択<input type="file" id="choose-template" accept=".xlsx"></label>
+        <button type="button" id="use-master" class="inbox-button" hidden>共通書式に戻す</button>
       </div>
     </div>
     <div class="inbox-metrics" id="snapshot-metrics"></div>
     <p id="snapshot-match"></p>
     <details><summary>担当者別の速報と転記内容</summary>
       <div class="scroll"><table><thead><tr><th>担当</th><th>契約</th><th>戸建真水</th><th>キャンセル真水</th><th>差引</th></tr></thead><tbody id="snapshot-rows"></tbody></table></div>
-      <p>メール添付の累計です。速報は確定売上に加算しません。下書きには栃木PKの明細だけを転記します。キャンセル等は月次確定時に確認してください。</p>
+      <p>メール添付の累計です。速報は確定売上に加算しません。自動作成するファイルには栃木PKの明細だけを転記します。キャンセル等は月次確定時に確認してください。</p>
       <h3>栃木PKの転記明細</h3>
       <div class="scroll"><table><thead><tr><th>転記行</th><th>契約日</th><th>工事日</th><th>担当</th><th>エリア</th><th>転記先の列 × 数量</th></tr></thead><tbody id="tochigi-rows"></tbody></table></div>
-      <p>画面では顧客名、住所、電話番号を省略しています。下書きのExcelにはこれらの情報も含まれます。</p>
+      <p>画面では顧客名、住所、電話番号を省略しています。確定.xlsxにはこれらの情報も含まれます。</p>
     </details>
   </section>
   <details class="inbox-panel" id="comparison" hidden>
@@ -106,7 +116,7 @@
   <details id="archive"><summary id="archive-label">年度の保管状況</summary>
     <div id="archive-months" aria-label="月別の保管状況"></div>
     <div class="archive-tools"><button type="button" id="backup">年度をZIPで保存</button><label class="restore-label">ZIPから復元<input type="file" id="restore" accept=".zip"></label></div>
-    <p class="sub">月を選ぶと①営業・②確定の保管内容を確認できます。③年間は6月〜翌5月で共通です。ブラウザのデータを消す前にZIPで保存してください。復元時は未保管の枠だけを追加します。</p>
+    <p class="sub">月を選ぶと①営業・②確定の保管内容を確認できます。③年間は6月〜翌5月で共通です。ブラウザのデータを消す前にZIPで保存してください。ZIPには①と確認済みの②、③が入ります。自動作成分は書式と①から再作成します。</p>
   </details>
   <p id="status" class="notice" role="status">目次から年間ファイルを選んでください。</p>
   <p id="empty-view" class="card" hidden>この月のデータがありません。目次からファイルを選んでください。営業とメンテには自動反映されます。</p>
@@ -143,4 +153,4 @@
     <p id="sales-help" class="sub">個人の実績・戸建真水・キャンセル真水は年間ファイルの入力値を優先して表示します。担当売上は月次確定ファイル、OP件数は営業実績管理表から読み込みます。保存した年間ファイルはExcelで開くと数式が再計算されます。</p>
     <div id="warning" class="warning" hidden></div>
   </section>
-</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261215-inbox-v1"></script></body></html>
+</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261215-monthly2"></script></body></html>

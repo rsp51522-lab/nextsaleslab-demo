@@ -20,3 +20,12 @@
 .inbox-metrics{gap:8px 30px;margin:8px 0;color:#37576d}
 .inbox-metrics strong{font-size:21px;margin-left:.35em;color:#145a58;font-variant-numeric:tabular-nums}
 @media(max-width:600px){#inbox,.inbox-panel{padding:12px}.inbox-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}.inbox-metrics strong{display:block;margin:0}.shell .inbox-button{font-size:13px;padding:7px 9px}}
+.monthly-flow{display:grid;grid-template-columns:minmax(160px,1fr) minmax(180px,1fr) auto;align-items:center;gap:16px;margin:12px 0 8px;padding:12px 14px;border-radius:9px;background:#edf5fa}
+.monthly-step{min-width:0;display:grid;gap:1px;overflow-wrap:anywhere}
+.monthly-step span{font-size:13px;color:#48657c}
+.monthly-step strong{font-size:15px;line-height:1.5;color:#17365d}
+.monthly-step strong.ready{color:#10635a}
+#inbox #monthly-note.problem,#inbox #formula-warning{color:#963b15}
+#report-date{font-size:14px;color:#46647a}
+@media(max-width:1380px){.monthly-flow{grid-template-columns:1fr 1fr;gap:12px}.monthly-flow .inbox-buttons{grid-column:1/-1}}
+@media(max-width:560px){.monthly-flow{grid-template-columns:1fr;padding:10px;gap:8px}.monthly-flow .inbox-button{width:100%}}

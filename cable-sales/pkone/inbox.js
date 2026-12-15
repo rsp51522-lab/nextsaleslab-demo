@@ -1,8 +1,11 @@
 // Files stay on this device. The year in the filename is a calendar year.
+export const masterKey='pkone:monthly-format-v1';
+export const masterName='PKONE月次書式.xlsx';
 const norm=s=>String(s??'').normalize('NFKC').replace(/\s+/g,'');
 const datePattern=/^(令和(?:元|\d{1,2})|20\d{2})[年._-](\d{1,2})月/;
 export function identify(name){
  const base=norm(name);
+ if(/^(?:確定|PKONE月次書式)\.xlsx$/i.test(base))return {kind:'master'};
  if(/^20\d{2}年(?:度)?\.xlsx$/i.test(base))return {kind:'annual',year:Number(base.slice(0,4))};
  const match=base.match(datePattern);
  if(!match)return null;
@@ -10,7 +13,7 @@ export function identify(name){
  const month=Number(match[2]),tail=base.slice(match[0].length);
  if(month<1||month>12)return null;
  const stamp=tail.match(/(?:_|-)(\d{14})(?:-\d+)?\.xls$/i)?.[1];
- const kind=/^ケーブルテレビ実績管理表(?:(?:_|-)\d{14}(?:-\d+)?|\(\d+\))?\.xls$/i.test(tail)?'sales':
+ const kind=/^ケーブル(?:テレビ)?実績管理表(?:(?:_|-)\d{14}(?:-\d+)?|\(\d+\))?\.xls$/i.test(tail)?'sales':
   /^確定\.xlsx$/i.test(tail)?'confirmed':/^(ひな形|雛形|テンプレート)\.xlsx$/i.test(tail)?'template':null;
  if(!kind)return null;
  const received=stamp?Date.parse(stamp.replace(/(....)(..)(..)(..)(..)(..)/,'$1-$2-$3T$4:$5:$6+09:00')):null;
@@ -21,8 +24,9 @@ export function candidates(files,year){
  const newest=new Map();
  for(const file of files){
   const slot=identify(file.name);
-  if(!slot||slot.year!==year)continue;
-  const key=slot.kind==='annual'?year+':annual':[year,slot.month,slot.kind].join(':');
+  if(!slot||slot.kind!=='master'&&slot.year!==year)continue;
+  if(slot.kind==='master'&&file.webkitRelativePath&&norm(file.name)==='確定.xlsx')continue;
+  const key=slot.kind==='master'?masterKey:slot.kind==='annual'?year+':annual':[year,slot.month,slot.kind].join(':');
   const time=slot.received||file.lastModified;
   if(!newest.has(key)||time>newest.get(key).time)newest.set(key,{...slot,file,key,time});
  }
@@ -35,7 +39,7 @@ export async function folderFiles(root,year){
  async function walk(folder,level){
   for await(const entry of folder.values()){
    if(entry.kind==='file'){
-    if(identify(entry.name)?.year===year)files.push(await entry.getFile());
+    if(identify(entry.name)?.year===year||level===0&&norm(entry.name)===masterName)files.push(await entry.getFile());
    }else if((level===0&&[String(year),String(year+1)].includes(norm(entry.name)))||
      (level<2&&/^(0?[1-9]|1[012])月$/.test(norm(entry.name)))){
     await walk(entry,/月$/.test(norm(entry.name))?2:1);

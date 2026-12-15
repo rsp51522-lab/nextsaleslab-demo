@@ -1,4 +1,4 @@
-import {column} from './inbox.js';
+import {column} from './inbox.js?v=monthly2';
 
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const normalize=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'');
@@ -16,7 +16,7 @@ export function validateTemplate(book){
  }
 }
 
-// Only populate a copy of the empty input area. Never use a confirmed file as a blank.
+// Only populate an empty input area after the source workbook is cleaned.
 export async function buildDraft(book,sales){
  validateTemplate(book);
  if(!sales.records.length||sales.records.length>132)throw Error('栃木PKの転記範囲は6〜137行です。契約件数を確認してください。');

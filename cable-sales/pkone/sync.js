@@ -1,9 +1,10 @@
-import {candidates,folderFiles,identify} from './inbox.js';
-import {validateTemplate} from './draft.js';
+import {candidates,folderFiles,identify} from './inbox.js?v=monthly2';
+import {validateTemplate} from './draft.js?v=monthly2';
+import {createMaster} from './monthly.js?v=monthly2';
 
 const $=selector=>document.querySelector(selector);
 const folderKey='pkone:inbox-directory';
-const titles={sales:'営業',confirmed:'確定',annual:'年間',template:'ひな形'};
+const titles={sales:'営業',confirmed:'確定',annual:'年間',template:'ひな形',master:'共通書式'};
 const sameBytes=(left,right)=>{
  const a=new Uint8Array(left),b=new Uint8Array(right);
  return a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -19,11 +20,13 @@ export async function prepareImports(files,year,{readItem,validate,parseReport,l
    if(!file.size||file.size>32*1024*1024)throw Error('ファイルサイズを確認してください。');
    const original=kind==='annual'?await readItem(year+':original'):null;
    const stored=original||await readItem(key);
-   const data=await file.arrayBuffer();
+   if(kind==='master'&&stored)continue;
+   const input=kind==='master'?await createMaster(file,loadBook):file;
+   const data=await input.arrayBuffer();
    if(stored&&sameBytes(data,await stored.arrayBuffer()))continue;
-   const picked=new File([data],file.name,{type:file.type,lastModified:time});
+   const picked=new File([data],input.name,{type:input.type,lastModified:time});
    if(kind==='template')validateTemplate(await loadBook(picked,['栃木PK','栃木キャン','実績']));
-   else await validate(kind,picked,month,year,true);
+   else if(kind!=='master')await validate(kind,picked,month,year,true);
    if(stored){
     if(kind!=='sales'){
      notes.push(label+'は保管済みです。差し替えは個別に選択してください。');continue;
@@ -35,7 +38,7 @@ export async function prepareImports(files,year,{readItem,validate,parseReport,l
      notes.push(label+'は古い版または件数減のため保留しました。');continue;
     }
    }
-   pending.push({key,label,kind,month,time,record:{kind:'pkone-file-bytes-v1',name:file.name,type:file.type,lastModified:time,data}});
+   pending.push({key,label,kind,month,time,record:{kind:'pkone-file-bytes-v1',name:input.name,type:input.type,lastModified:time,data}});
   }catch(e){notes.push(label+'　'+e.message);}
  }
  return {pending,notes,found:available.length};
@@ -77,7 +80,6 @@ export function setupInbox({db,year,month,run,readItem,writeItem,validate,loadBo
   }
   const summary=notes.join(' ')||'変更はありません。';
   say((root?'連携中「'+root.name+'」　':'')+summary,notes.length>Number(pending.length>0));
-
  }
  async function check(automatic=false){
   if(!root||checking||active()||document.hidden&&automatic)return;

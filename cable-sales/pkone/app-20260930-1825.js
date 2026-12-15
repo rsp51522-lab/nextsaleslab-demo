@@ -2,9 +2,10 @@ import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection,yenP
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
 import {readOpDetails,opDetailsRows,readAnnualOpDetails,resolveOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
-import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify} from './inbox.js';
-import {setupInbox} from './sync.js';
-import {buildDraft} from './draft.js';
+import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=monthly2';
+import {setupInbox} from './sync.js?v=monthly2';
+import {createMaster,generateMonths} from './monthly.js?v=monthly2';
+import {validateTemplate} from './draft.js?v=monthly2';
 const $=s=>document.querySelector(s), yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const xml=s=>new DOMParser().parseFromString(s,'application/xml');
@@ -61,6 +62,7 @@ async function getConfirmed(file,key){
 }
 async function loadSelection(){
  currentSnapshot=currentDraft=null;
+ $('#draft').hidden=true;
  $('#snapshot').hidden=$('#comparison').hidden=true;
  const n=Number(month.value),y=Number(year.value);
  message('保管状況を確認中…');
@@ -107,10 +109,9 @@ async function loadSelection(){
  }
  const confirmed=storedSummaries[n]?.data;
  currentSnapshot=sales;
- if(sales&&activeKeys.has(storageKey('template'))){
-  try{currentDraft=await makeDraft(await readItem(storageKey('template')),sales);}
-  catch(e){warnings.push('栃木PKの下書き　'+e.message);}
- }
+ const monthFiles=await generateMonths({fy:y,months:fiscalMonths,keys:activeKeys,readItem,writeItem,loadBook,parseReport});
+ currentDraft=monthFiles.generated.get(n)||null;
+ renderMonthly(monthFiles,activeKeys,sales,n,y);
  renderInbox(sales,confirmed,map,monthCol(n,69));
  render(annual,months,nextJune,sales,confirmed,warnings);
 }
@@ -194,7 +195,7 @@ function renderInbox(sales,confirmed,map,col){
   const result=confirmed&&compareTochigi(sales.records,confirmed.pk);
   $('#snapshot-match').textContent=(result?
    '確定表「栃木PK」'+result.count+'件中、速報と契約日・担当・名前・住所が一致 '+result.matched+'件。速報のみ '+result.missing+'件、確定表のみ '+result.extra+'件。':
-   '月次未確定。速報は年間の確定売上に含みません。')+(currentDraft?'　転記済みの下書きを保存できます。':'');
+   '月次未確定。速報は年間の確定売上に含みません。');
  }
  const gaps=differences(confirmed,map,col);
  $('#comparison').hidden=!gaps.length;
@@ -206,24 +207,72 @@ function renderInbox(sales,confirmed,map,col){
   for(const x of gaps)tableRow('#comparison-rows',[x.label,x.ref,yen(x.monthly),x.annual==null?'未入力':yen(x.annual),diff(x.annual==null?null:x.annual-x.monthly)]);
  }
 }
-async function makeDraft(file,sales){
- const book=await loadBook(file,['栃木PK','栃木キャン','実績']);
- return buildDraft(book,sales);
+function renderMonthly({generated,errors,common},keys,sales,n,y){
+ const local=keys.has(storageKey('template'));
+ const period=(n<6?y+1:y)+'年'+n+'月';
+ const source=$('#source-state'),state=$('#monthly-state'),note=$('#monthly-note');
+ source.textContent=period+'　'+(sales?sales.rows+'件を保管済み':files.sales?'読み取りエラー':'受信待ち');
+ source.classList.toggle('ready',Boolean(sales));
+ $('#master-action').textContent=common?'共通書式を変更':'確定.xlsx を書式登録';
+ $('#use-master').hidden=!local||!common;
+ state.classList.toggle('ready',Boolean(currentDraft||files.confirmed));
+ const fallback=local?'当月専用のひな形':common?'共通書式':'書式未登録';
+ state.textContent=currentDraft?'確定.xlsx　'+currentDraft.rows+'件を自動作成':files.confirmed?'確認済みの②を保管中':
+  errors.has(n)?'作成できませんでした':!common&&!local?'共通書式の登録待ち':fallback+'　①待ち';
+ $('#draft').hidden=!currentDraft;
+ if(currentDraft&&!files.confirmed)$('#confirmed-name').textContent='確定.xlsx（自動作成・確認待ち）';
+ if(currentDraft){
+  note.textContent=(local?'当月専用のひな形':'共通書式')+'で「栃木PK」に転記済み。'+
+   (files.confirmed?'確認済みの②を残し、転記版は別に保管しています。':'売上は未確定です。Excelで再計算し、キャンセル・メンテ・固定費を確認してから②に登録してください。');
+ }else if(!common&&!local){
+  note.textContent='初回のみ、お手元の「確定.xlsx」を共通書式に登録してください。元の明細を除いたコピーを使い、①が届くたびに新しい月次ファイルを作成します。';
+ }else note.textContent='営業実績管理表が届いた月ごとに、栃木PKへ転記した「確定.xlsx」をこのブラウザに保管します。';
+ if(errors.has(n))note.textContent='';
+ if(errors.size)note.textContent+=' '+[...errors].map(([m,msg])=>m+'月の自動作成　'+msg).join('　');
+ note.classList.toggle('problem',errors.size>0);
+ const warning=$('#formula-warning');
+ warning.hidden=!currentDraft?.notes?.length;
+ warning.textContent=warning.hidden?'':'元の数式を確認してください。'+currentDraft.notes.join('');
+ for(const button of document.querySelectorAll('#archive-months button')){
+  const m=Number(button.dataset.month);
+  if(generated.has(m)&&!keys.has(storageKey('confirmed',m,y)))button.querySelector('span').textContent='②確認待ち';
+ }
+ const count=[...generated.keys()].filter(m=>!keys.has(storageKey('confirmed',m,y))).length;
+ if(count)$('#archive-label').textContent+='　確認待ち '+count+'か月';
 }
+
+$('#choose-master').onchange=e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ run(async()=>{
+  message('共通書式を準備しています…');
+  const clean=await createMaster(file,loadBook);
+  await writeItem(masterKey,clean);
+  await loadSelection();
+ });
+};
 $('#choose-template').onchange=e=>{
  const file=e.target.files[0];e.target.value='';
  if(!file||!currentSnapshot)return;
  run(async()=>{
   const when=identify(file.name);
-  if(when?.kind!=='template'||when.month!==Number(month.value)||when.year!==Number(year.value))throw Error('当月のファイルを「'+currentSnapshot.calendarYear+'.'+month.value+'月ひな形.xlsx」の名前で選択してください。');
-  const draft=await makeDraft(file,currentSnapshot);
+  if(when?.kind!=='template'||when.month!==Number(month.value)||when.year!==Number(year.value))throw Error('当月の空の書式を「'+currentSnapshot.calendarYear+'.'+month.value+'月ひな形.xlsx」の名前で選択してください。共通書式は上の登録ボタンから選択できます。');
+  validateTemplate(await loadBook(file,['栃木PK','栃木キャン','実績']));
   await writeItem(storageKey('template'),file);
-  currentDraft=draft;$('#draft').hidden=false;
-  message('栃木PKに'+currentSnapshot.rows+'件転記しました。下書きを保存し、Excelで再計算・確認してください。','ok');
+  await loadSelection();
  });
 };
+$('#use-master').onclick=()=>run(async()=>{
+ const key=storageKey('template');
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('items','readwrite');
+  tx.objectStore('items').delete(key);
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+ });
+ await loadSelection();
+});
 $('#draft').onclick=()=>{
- if(currentDraft&&currentSnapshot)download(currentDraft,currentSnapshot.calendarYear+'.'+month.value+'月_栃木PK転記済み_未確定.xlsx');
+ if(currentDraft)download(new Blob([currentDraft.data],{type:currentDraft.type}),currentDraft.name);
 };
 function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Error('確定ファイルに「実績」シートがありません。');
  const g=(ref)=>value(s,ref);
@@ -545,7 +594,7 @@ function render(annual,months,nextJune,sales,d,warnings){
  detailAvailable=Boolean(personal||d||sales||current.actual!==null);
  hasMaintenance=Boolean(nextJune||Object.values(months).some(Boolean));
  $('#result').hidden=!files.annual&&!detailAvailable&&!hasMaintenance;
- const kinds=[files.sales&&'① 営業',files.confirmed&&'② 確定'].filter(Boolean);
+ const kinds=[files.sales&&'① 営業',files.confirmed?'② 確定':currentDraft&&'② 転記版（確認待ち）'].filter(Boolean);
  const saved=kinds.length?kinds.join('・')+'を保管済み':'① 営業・② 確定は未保管';
  const source=annualEntered?'年間ファイルの入力値を優先しています。':d?'月次確定ファイルの実績を表示しています。':'';
  message(period+'　'+saved+'。'+source,kinds.length?'ok':'');
