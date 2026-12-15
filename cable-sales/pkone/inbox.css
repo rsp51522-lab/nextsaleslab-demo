@@ -29,3 +29,13 @@
 #report-date{font-size:14px;color:#46647a}
 @media(max-width:1380px){.monthly-flow{grid-template-columns:1fr 1fr;gap:12px}.monthly-flow .inbox-buttons{grid-column:1/-1}}
 @media(max-width:560px){.monthly-flow{grid-template-columns:1fr;padding:10px;gap:8px}.monthly-flow .inbox-button{width:100%}}
+#estimate{border-top:1px solid #dae6ee;padding:12px 0 4px}
+#estimate h3{margin:0;color:#173b58;font-size:15px}
+#estimate a{color:#17577a;font-size:14px}
+#estimate-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:6px 12px;margin-bottom:0}
+#estimate-values span{font-size:13px;align-self:end;padding:5px 7px;border-radius:6px}
+#estimate-values strong{display:block;font:700 18px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums}
+#estimate-values span:last-child{background:#e5f5ef;color:#115c4e}
+#estimate-values span:nth-child(5){color:#983c1a}
+#inbox #link-state{font-weight:700;color:#105d50}
+#inbox #formula-warning{border-left:3px solid #dd9626;background:#fff7e9;padding:8px 12px}

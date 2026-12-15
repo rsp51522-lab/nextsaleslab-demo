@@ -1,4 +1,5 @@
-import {column} from './inbox.js?v=monthly3';
+import {writeSales} from './sales-calc.js?v=closing1';
+import {column} from './inbox.js?v=closing1';
 
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const normalize=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'');
@@ -17,7 +18,7 @@ export function validateTemplate(book){
 }
 
 // Only populate an empty input area after the source workbook is cleaned.
-export async function buildDraft(book,sales){
+export async function buildDraft(book,sales,prices){
  validateTemplate(book);
  if(!sales.records.length||sales.records.length>132)throw Error('栃木PKの転記範囲は6〜137行です。契約件数を確認してください。');
  const {doc}=book.sheets['栃木PK'];
@@ -59,23 +60,17 @@ export async function buildDraft(book,sales){
     inline.append(text);cell.append(inline);
    }
   }
-  for(const [col,formula] of Object.entries({
-   BK:'SUM(K@:P@,Z@,AB@:AD@,AE@:AF@,AH@)',
-   BL:'SUM(Q@:S@,AI@)',
-   BO:'SUM(K@:P@)+SUM(Z@:AH@)+SUM(Q@:S@)*0.8+AI@*0.75'
-  })){
-   const cell=cellAt(col,i);
-   if(cell.getElementsByTagNameNS(ns,'f').length)continue;
-   if(normalize(cell.textContent))throw Error('栃木PK '+col+i+'の入力値を確認してください。');
-   cell.removeAttribute('t');cell.replaceChildren(element('f',formula.replaceAll('@',i)));
-  }
  });
  // Discard stale caches for all formulas that depend on the new detail rows.
- for(const name of ['栃木PK','実績']){
+ for(const name of ['栃木PK','実績','栃木キャン']){
   const sh=book.sheets[name];
-  for(const formula of sh.doc.getElementsByTagNameNS(ns,'f')){
+  for(const formula of [...sh.doc.getElementsByTagNameNS(ns,'f')]){
    formula.parentElement.getElementsByTagNameNS(ns,'v')[0]?.remove();
   }
+ }
+ book.summary=writeSales(book,sales,prices);
+ for(const name of ['栃木PK','実績','栃木キャン']){
+  const sh=book.sheets[name];
   book.zip.file(sh.path,new XMLSerializer().serializeToString(sh.doc));
  }
  const calc=book.book.getElementsByTagNameNS(ns,'calcPr')[0];

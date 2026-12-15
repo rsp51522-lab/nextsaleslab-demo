@@ -61,7 +61,7 @@ export function column(i){
 function networkPadding(head){
  const ap=norm(head[41])==='電話',ar=norm(head[43])==='電話';
  if(ap&&ar)throw Error('営業実績表のAP列とAR列の両方に電話の見出しがあります。');
- const gap=ap?0:2;
+ const gap=ap?0:norm(head[42])==='電話'&&!ar?1:2;
  for(const [i,label] of [[1,'契約日'],[4,'担当'],[5,'名前'],[10,'TV'],[25,'NET'],
   [41+gap,'電話'],[45+gap,'NHK'],[62+gap,'戸建真水合計'],[63+gap,'マンション真水合計']]){
   if(norm(head[i])!==label)throw Error('営業実績表の列配置が異なります。'+column(i)+'列を確認してください。');
@@ -80,9 +80,40 @@ export function toTochigi(row,gap=2){
  }
  return item;
 }
-export function snapshot(parsed,normalizeName){
+
+// June/July have a single NET block and an earlier cancellation layout.
+// Describe the original source columns for each target, never shift an unknown service.
+function project(row,keys,start){
+ const result={};
+ for(let i=start;i<keys.length;i++){
+  const key=keys[i],v=row[i];
+  if(v==null||v===''||v===0&&!key)continue;
+  if(!key)throw Error(column(i)+'列のサービスは転記先が未設定です。');
+  if(key!=='-')result[key]=v;
+ }
+ return result;
+}
+const seq=(start,end)=>Array.from({length:end-start+1},(_,i)=>column(start+i));
+const legacySale=[...seq(0,27),'', '', '', 'AC','AH','AI','AJ','AK','AL','','','AM','AN','AO',...seq(41,61),'-','-','BM','BN'];
+const standardCancel=['','C',...seq(3,61),'-','-','BM','BN'];
+const legacyCancel=['','C',...seq(3,22),'X','Z','Y','','','AA','AF','AG',...seq(33,40),
+ ...seq(41,49),...seq(51,55),...seq(57,61),'-','-','BM','BN'];
+export function snapshot(parsed,normalizeName,filename=''){
  const gap=networkPadding(parsed.cells.get(2)||[]);
- const freshCol=62+gap;
+ const freshCol=62+gap,notes=[],cancelRecords=[];
+ const network={},labels=parsed.cells.get(4)||[],cancelLabels=parsed.cancellations.get(4)||[];
+ for(let i=25;i<=37;i++){
+  const j=gap===1?legacySale.indexOf(column(i)):i;
+  if(j>=0&&norm(labels[j]))network[column(i)]=norm(labels[j]);
+ }
+ const ch=parsed.cancellations.get(2),legacy=norm(ch?.[57])==='戸建真水合計';
+ if(ch&&[ [2,'担当'],[3,'名前'],[7,'TV'],[22,'NET'],[legacy?38:40,'電話'],[legacy?42:44,'NHK'],[legacy?57:61,'戸建真水合計'] ].some(([i,s])=>norm(ch[i])!==s))throw Error('キャンセルの列配置を確認してください。');
+ const cancelNetwork={};
+ for(let i=22;i<(legacy?30:32);i++){
+  const dest=(legacy?legacyCancel:standardCancel)[i];
+  if(dest&&norm(cancelLabels[i]))cancelNetwork[dest]=norm(cancelLabels[i]);
+ }
+ if(gap===1)notes.push('旧書式です。既存・シェアドの区分と他力の扱いを確認してください。');
  const reps=Object.create(null),records=[],dates=[];
  const rep=name=>reps[normalizeName(name)]??={rows:0,fresh:0,cancel:0,op:0};
  for(const [i,row] of parsed.cells){
@@ -90,23 +121,34 @@ export function snapshot(parsed,normalizeName){
   if(!norm(row[4])||!norm(row[5])||!Number.isFinite(row[freshCol]))throw Error('営業実績表の'+(i+1)+'行目で担当・名前・戸建真水を確認してください。');
   const x=rep(row[4]);
   x.rows++;x.fresh+=row[freshCol];
-  // Keep the same OP range (AS:BI in 栃木PK) in both formats.
-  for(let col=44+gap;col<=60+gap;col++)x.op+=Number(row[col])||0;
-  records.push(toTochigi(row,gap));
+  // OP includes phone, mobile, NHK and all of the option columns.
+  for(let col=41+gap;col<=61+gap;col++)x.op+=Number(row[col])||0;
+  const mapped=gap===1?project(row,legacySale,1):toTochigi(row,gap);
+  mapped.E=normalizeName(row[4]);records.push(mapped);
   dates.push(new Date(Date.UTC(1899,11,30)+Math.floor(row[1])*86400000));
  }
  if(!records.length)throw Error('営業の契約行が見つかりません。');
  for(const [i,row] of parsed.cancellations){
   if(i<5||!Number.isFinite(row[1]))continue;
-  if(!row[2]||!row[3]||!Number.isFinite(row[61]))throw Error('キャンセルの'+(i+1)+'行目を確認してください。');
-  rep(row[2]).cancel+=row[61];
+  if(!row[2]||!row[3]||!Number.isFinite(row[legacy?57:61]))throw Error('キャンセルの'+(i+1)+'行目を確認してください。');
+  rep(row[2]).cancel+=row[legacy?57:61];
+  const item=project(row,legacy?legacyCancel:standardCancel,1);
+  item.D=normalizeName(row[2]);cancelRecords.push(item);
  }
  const sourceMonth=Number(norm(parsed.name).match(/(?:^|\D)(\d{1,2})月/)?.[1])||dates[0].getUTCMonth()+1;
  const periodDates=dates.filter(d=>d.getUTCMonth()+1===sourceMonth);
  const years=new Set(periodDates.map(d=>d.getUTCFullYear()));
+ if(years.size>1){
+  const label=identify(filename),expected=label?.year+(sourceMonth<6?1:0);
+  const outliers=dates.flatMap((d,i)=>d.getUTCFullYear()!==expected?[i+6]:[]);
+  if(label?.month===sourceMonth&&outliers.length===1&&dates.length>=10&&periodDates.length===dates.length){
+   notes.push('栃木PK B'+outliers[0]+' の契約年が対象年と異なります。元の日付を転記したので確認してください。');
+   years.clear();years.add(expected);
+  }
+ }
  if(years.size!==1)throw Error('営業実績表のシート月と契約年月が一致しません。');
  const sum=key=>Object.values(reps).reduce((s,r)=>s+r[key],0);
- return {records,reps,rows:records.length,sourceMonth,calendarYear:[...years][0],
+ return {records,cancelRecords,network,cancelNetwork,notes,reps,rows:records.length,sourceMonth,calendarYear:[...years][0],
   fresh:sum('fresh'),cancel:parsed.cancellations.size?sum('cancel'):null,op:sum('op'),
   lastDay:Math.max(...periodDates.map(d=>d.getUTCDate()))};
 }

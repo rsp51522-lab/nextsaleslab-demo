@@ -47,7 +47,7 @@ function salesSheet(gap){
 test('AP and AR versions produce the same counts and 栃木PK inputs without overwriting formulas',()=>{
  const result=snapshot(salesSheet(0),s=>s);
  assert.deepEqual(result,snapshot(salesSheet(2),s=>s));
- assert.deepEqual([result.rows,result.fresh,result.op,result.cancel],[1,12,27,1]);
+ assert.deepEqual([result.rows,result.fresh,result.op,result.cancel],[1,12,56,1]);
  assert.deepEqual(result.records,[{B:46388,E:'A',F:'サンプル',AL:1,AM:2,AN:3,AO:4,
   AP:5,AQ:6,AR:7,AS:8,AT:9,BI:10,BJ:11,BM:14,BN:15}]);
 });

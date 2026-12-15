@@ -1,7 +1,8 @@
+import {localRates} from './sales-calc.js?v=closing1';
 // Work only on a private copy of the standard eight-sheet PKONE workbook.
-import {buildDraft,validateTemplate} from './draft.js?v=monthly3';
+import {buildDraft,validateTemplate} from './draft.js?v=closing1';
 
-import {masterKey,masterName} from './inbox.js?v=monthly3';
+import {masterKey,masterName} from './inbox.js?v=closing1';
 const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const serialize=node=>new XMLSerializer().serializeToString(node);
@@ -13,7 +14,7 @@ const layouts=['実績','栃木PK','古河 PK','栃木キャン','古河キャ�
 export function clearMonthlyValue(name,col,r){
  const between=(start,end)=>r>=start&&r<=end;
  switch(name){
-  case '実績':return col==='F'&&between(64,68);
+  case '実績':return col==='A'&&[3,4,5].includes(r)||col==='F'&&between(64,68);
   case '栃木PK':return between(6,137)||r===2&&col==='R'||col==='E'&&between(201,215);
   case '古河 PK':return between(6,82)||col==='BS'&&between(98,109)||col==='G'&&between(132,146);
   case '栃木キャン':return between(5,38)||r===2&&col==='P'||between(53,56)&&(col.length>1||col>='I');
@@ -94,6 +95,7 @@ export async function createMaster(source,loadBook){
    const ref=cell.getAttribute('r');
    const [,col,row]=ref.match(/^([A-Z]+)(\d+)$/);
    const f=cell.getElementsByTagNameNS(ns,'f')[0];
+   if(name==='実績'&&['A3','A4','A5'].includes(ref)){clearValue(cell);sheet.map[ref]='';continue;}
    if(f){
     // A shared formula must never lose its definition or keep the old result.
     cell.getElementsByTagNameNS(ns,'v')[0]?.remove();
@@ -185,14 +187,15 @@ function formulaNotes({sheets},rows){
  return notes;
 }
 
-async function digest(file){
+export async function digest(file){
  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
 }
 
 // A generated report is always separate from approved ② files. Never send an
 // unreviewed calculation to the annual workbook or overwrite a signed-off month.
-export async function generateMonths({fy,months,keys,readItem,writeItem,loadBook,parseReport}){
+export async function generateMonths({fy,months,keys,readItem,writeItem,loadBook,parseReport,prices=localRates()}){
+ const rateKey=await digest(new Blob([JSON.stringify(prices)]));
  const common=keys.has(masterKey)?await readItem(masterKey):null;
  const commonHash=common?await digest(common):'';
  const generated=new Map(),errors=new Map();
@@ -204,7 +207,7 @@ export async function generateMonths({fy,months,keys,readItem,writeItem,loadBook
    const template=local||common;
    if(!template)continue;
    const file=await readItem(prefix+'sales');
-   const version=['v2',local?await digest(local):commonHash,await digest(file)].join('/');
+   const version=['sales1',rateKey,local?await digest(local):commonHash,await digest(file)].join('/');
    const key=prefix+'generated';
    const old=await readItem(key);
    if(old?.version===version&&old.data instanceof ArrayBuffer){generated.set(m,old);continue;}
@@ -212,8 +215,21 @@ export async function generateMonths({fy,months,keys,readItem,writeItem,loadBook
    if(sales.calendarYear!==fy+(m<6?1:0)||sales.sourceMonth!==m)throw Error('①と対象年月が一致しません。');
    const book=await loadBook(template);
    stampPeriod(book,sales.calendarYear,m);
-   const output=await buildDraft(book,sales);
-   const record={version,name:'確定.xlsx',data:await output.arrayBuffer(),type,rows:sales.rows,updated:Date.now(),
+   // Repair only the known broken references on this private copy.
+   for(const [name,refs] of [['古河 PK',['BI93','BI94']],['古河サポート (2)',['BT38','BT39']]]){
+    const sheet=book.sheets[name];if(!sheet)continue;
+    for(const ref of refs){
+     const f=sheet.doc.querySelector('c[r="'+ref+'"] f');if(!f)continue;
+     if(ref.startsWith('BT')&&/^#REF!\+B[PQ]38\+B[LM]38$/.test(f.textContent))f.textContent=f.textContent.slice(6);
+     if(ref.startsWith('BI')&&/SUMIF\(.+,[^",$]+,\$BI/.test(f.textContent)){
+      const peer=sheet.doc.querySelector('c[r="BJ'+ref.slice(2)+'"] f')?.textContent;
+      if(peer?.startsWith('SUMIF('))f.textContent=peer.replaceAll('BJ','BI');
+     }
+    }
+    book.zip.file(sheet.path,serialize(sheet.doc));
+   }
+   const output=await buildDraft(book,sales,prices);
+   const record={version,name:sales.calendarYear+'.'+m+'月確定_確認用.xlsx',summary:book.summary,data:await output.arrayBuffer(),type,rows:sales.rows,updated:Date.now(),
     notes:formulaNotes(book,sales.rows)};
    await writeItem(key,record);
    generated.set(m,record);
