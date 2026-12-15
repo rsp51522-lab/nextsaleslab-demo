@@ -1,0 +1,135 @@
+// Files stay on this device. The year in the filename is a calendar year.
+const norm=s=>String(s??'').normalize('NFKC').replace(/\s+/g,'');
+const datePattern=/^(令和(?:元|\d{1,2})|20\d{2})[年._-](\d{1,2})月/;
+export function identify(name){
+ const base=norm(name);
+ if(/^20\d{2}年(?:度)?\.xlsx$/i.test(base))return {kind:'annual',year:Number(base.slice(0,4))};
+ const match=base.match(datePattern);
+ if(!match)return null;
+ const calendar=match[1].startsWith('令和')?2018+Number(match[1].slice(2).replace('元','1')):Number(match[1]);
+ const month=Number(match[2]),tail=base.slice(match[0].length);
+ if(month<1||month>12)return null;
+ const stamp=tail.match(/(?:_|-)(\d{14})(?:-\d+)?\.xls$/i)?.[1];
+ const kind=/^ケーブルテレビ実績管理表(?:(?:_|-)\d{14}(?:-\d+)?|\(\d+\))?\.xls$/i.test(tail)?'sales':
+  /^確定\.xlsx$/i.test(tail)?'confirmed':/^(ひな形|雛形|テンプレート)\.xlsx$/i.test(tail)?'template':null;
+ if(!kind)return null;
+ const received=stamp?Date.parse(stamp.replace(/(....)(..)(..)(..)(..)(..)/,'$1-$2-$3T$4:$5:$6+09:00')):null;
+ return {kind,year:calendar-(month<6?1:0),month,received};
+}
+
+export function candidates(files,year){
+ const newest=new Map();
+ for(const file of files){
+  const slot=identify(file.name);
+  if(!slot||slot.year!==year)continue;
+  const key=slot.kind==='annual'?year+':annual':[year,slot.month,slot.kind].join(':');
+  const time=slot.received||file.lastModified;
+  if(!newest.has(key)||time>newest.get(key).time)newest.set(key,{...slot,file,key,time});
+ }
+ return [...newest.values()];
+}
+
+// Visit only the selected fiscal year's direct monthly subfolders.
+export async function folderFiles(root,year){
+ const files=[];
+ async function walk(folder,level){
+  for await(const entry of folder.values()){
+   if(entry.kind==='file'){
+    if(identify(entry.name)?.year===year)files.push(await entry.getFile());
+   }else if((level===0&&[String(year),String(year+1)].includes(norm(entry.name)))||
+     (level<2&&/^(0?[1-9]|1[012])月$/.test(norm(entry.name)))){
+    await walk(entry,/月$/.test(norm(entry.name))?2:1);
+   }
+  }
+ }
+ await walk(root,0);
+ return files;
+}
+
+export function column(i){
+ let label='';
+ for(let n=i+1;n>0;n=Math.floor((n-1)/26))label=String.fromCharCode(65+(n-1)%26)+label;
+ return label;
+}
+
+// AJ:AL are followed by two empty columns in the source. AO:BL shifts to AM:BJ.
+// BK, BL and BO in 栃木PK belong to the workbook's formulas.
+export function toTochigi(row){
+ if([38,39].some(i=>row[i]!=null&&row[i]!==''&&row[i]!==0))throw Error('AM・AN列に未対応の値があります。転記を中止しました。');
+ const item={};
+ for(let i=1;i<=67;i++){
+  if([38,39,64,65].includes(i)||row[i]==null||row[i]==='')continue;
+  item[column(i<38?i:i-2)]=row[i];
+ }
+ return item;
+}
+export function snapshot(parsed,normalizeName){
+ const head=parsed.cells.get(2)||[];
+ for(const [i,label] of [[1,'契約日'],[4,'担当'],[5,'名前'],[10,'TV'],[25,'NET'],[43,'電話'],[47,'NHK'],[64,'戸建真水合計'],[65,'マンション真水合計']]){
+  if(norm(head[i])!==label)throw Error('営業実績表の列配置が異なります。'+column(i)+'列を確認してください。');
+ }
+ const reps=Object.create(null),records=[],dates=[];
+ const rep=name=>reps[normalizeName(name)]??={rows:0,fresh:0,cancel:0,op:0};
+ for(const [i,row] of parsed.cells){
+  if(i<5||!Number.isFinite(row[1]))continue;
+  if(!norm(row[4])||!norm(row[5])||!Number.isFinite(row[64]))throw Error('営業実績表の'+(i+1)+'行目で担当・名前・戸建真水を確認してください。');
+  const x=rep(row[4]);
+  x.rows++;x.fresh+=row[64];
+  for(let col=46;col<=62;col++)x.op+=Number(row[col])||0;
+  records.push(toTochigi(row));
+  dates.push(new Date(Date.UTC(1899,11,30)+Math.floor(row[1])*86400000));
+ }
+ if(!records.length)throw Error('営業の契約行が見つかりません。');
+ for(const [i,row] of parsed.cancellations){
+  if(i<5||!Number.isFinite(row[1]))continue;
+  if(!row[2]||!row[3]||!Number.isFinite(row[61]))throw Error('キャンセルの'+(i+1)+'行目を確認してください。');
+  rep(row[2]).cancel+=row[61];
+ }
+ const sourceMonth=Number(norm(parsed.name).match(/(?:^|\D)(\d{1,2})月/)?.[1])||dates[0].getUTCMonth()+1;
+ const periodDates=dates.filter(d=>d.getUTCMonth()+1===sourceMonth);
+ const years=new Set(periodDates.map(d=>d.getUTCFullYear()));
+ if(years.size!==1)throw Error('営業実績表のシート月と契約年月が一致しません。');
+ const sum=key=>Object.values(reps).reduce((s,r)=>s+r[key],0);
+ return {records,reps,rows:records.length,sourceMonth,calendarYear:[...years][0],
+  fresh:sum('fresh'),cancel:parsed.cancellations.size?sum('cancel'):null,op:sum('op'),
+  lastDay:Math.max(...periodDates.map(d=>d.getUTCDate()))};
+}
+
+export function compareTochigi(records,map){
+ const keys=['B','E','F','G'],identity=r=>JSON.stringify(keys.map(k=>norm(r[k])));
+ const existing=[];
+ for(let i=6;i<=137;i++){
+  if(!['B','E','F','G'].some(k=>norm(map[k+i])))continue;
+  const item=Object.fromEntries(keys.map(k=>[k,map[k+i]]));
+  existing.push({id:identity(item),i});
+ }
+ const count=existing.length;
+ let matched=0;
+ for(const item of records){
+  const index=existing.findIndex(r=>r.id===identity(item));
+  if(index!==-1){existing.splice(index,1);matched++;}
+ }
+ return {count,matched,missing:records.length-matched,extra:count-matched};
+}
+
+// One mapping for both discrepancy reporting and annual updates.
+export function departmentAmounts(d){
+ const rows=['shared','existing','tenant','op','fixed','cancel'].map((k,i)=>[40+i,['シェアド','既存','店子','営業 OP','固定費','キャンセル'][i],d.sales[k]]);
+ for(const [area,label,start] of [['tochigi','栃木',53],['koga','古河',59]]){
+  d.m[area].forEach((v,i)=>rows.push([start+i,label+'メンテ '+['訪問','時間','延長','OP'][i],v]));
+ }
+ return rows;
+}
+export function hasDepartmentData(map,col){
+ return [14,15,16,40,41,42,43,44,45,53,54,55,56,59,60,61,62].some(r=>{
+  const raw=map?.[col+r];
+  return norm(raw)!==''&&(r>=40||Number(raw)!==0);
+ });
+}
+export function differences(d,map,col){
+ if(!d||!hasDepartmentData(map,col))return [];
+ return [...departmentAmounts(d),[14,'合計',d.overall]].flatMap(([r,label,monthly])=>{
+  const v=map[col+r],annual=norm(v)&&Number.isFinite(Number(v))?Number(v):null;
+  return annual===monthly?[]:[{label,ref:col+r,monthly,annual}];
+ });
+}

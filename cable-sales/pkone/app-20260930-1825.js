@@ -2,6 +2,9 @@ import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection,yenP
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
 import {readOpDetails,opDetailsRows,readAnnualOpDetails,resolveOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
+import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify} from './inbox.js';
+import {setupInbox} from './sync.js';
+import {buildDraft} from './draft.js';
 const $=s=>document.querySelector(s), yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const xml=s=>new DOMParser().parseFromString(s,'application/xml');
@@ -11,6 +14,7 @@ const month=$('#month'),year=$('#year');
 for(const n of fiscalMonths)month.add(new Option(`${n}月`,n));
 for(let y=2026;y<=Math.max(2028,new Date().getFullYear()+1);y++)year.add(new Option(`${y}年度`,y));
 let db,storedSummaries={},detailAvailable=false,hasMaintenance=false;
+let busy=true,currentSnapshot=null,currentDraft=null;
 const confirmationCache=new Map();
 function storageKey(kind,n=Number(month.value),y=Number(year.value)){return `${y}:${n}:${kind}`;}
 function openStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open('pkone-monthly-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('items');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
@@ -32,7 +36,9 @@ function allKeys(){
  });
 }
 function fileLabel(key){$('#'+key+'-name').textContent=files[key]?.name||'未保管';}
-function setBusy(busy){
+function setBusy(state){
+ busy=state;
+ for(const el of document.querySelectorAll('#inbox input,#inbox button,#snapshot input,#snapshot button'))el.disabled=busy||!db;
  for(const el of document.querySelectorAll('#year,#month,#file-imports input,#archive input,#archive button'))el.disabled=busy||!db;
  $('#save').disabled=busy||!files.annual;
 }
@@ -54,6 +60,8 @@ async function getConfirmed(file,key){
  return data;
 }
 async function loadSelection(){
+ currentSnapshot=currentDraft=null;
+ $('#snapshot').hidden=$('#comparison').hidden=true;
  const n=Number(month.value),y=Number(year.value);
  message('保管状況を確認中…');
  $('#result').hidden=true;
@@ -94,10 +102,17 @@ async function loadSelection(){
  const nextJune=await readMonth(6,y+1,nextMap);
  let sales=null;
  if(files.sales){
-  try{sales=salesData(parseXls(await fileBytes(files.sales)));}
+  try{sales=await parseReport(files.sales);}
   catch(e){warnings.push(e.message);}
  }
- render(annual,months,nextJune,sales,storedSummaries[n]?.data,warnings);
+ const confirmed=storedSummaries[n]?.data;
+ currentSnapshot=sales;
+ if(sales&&activeKeys.has(storageKey('template'))){
+  try{currentDraft=await makeDraft(await readItem(storageKey('template')),sales);}
+  catch(e){warnings.push('栃木PKの下書き　'+e.message);}
+ }
+ renderInbox(sales,confirmed,map,monthCol(n,69));
+ render(annual,months,nextJune,sales,confirmed,warnings);
 }
 async function initialize(){
  setBusy(true);
@@ -110,6 +125,8 @@ async function initialize(){
   month.value=String(selected?.month||lastMonth);
   await loadSelection();
  });
+ if(db)setupInbox({db,year,month,run,readItem,writeItem,validate,loadBook,parseReport,active:()=>busy,
+  refresh:async()=>{confirmationCache.clear();files.annual=await readItem(year.value+':annual');await refreshAfterImport();}});
 }
 
 function monthCol(n,base){return String.fromCharCode(base+fiscalMonths.indexOf(Number(n)));}
@@ -121,7 +138,7 @@ async function loadBook(file,only){
  const rel=xml(await zip.file('xl/_rels/workbook.xml.rels').async('string'));
  const relMap=Object.fromEntries([...rel.getElementsByTagName('Relationship')].map(x=>[x.getAttribute('Id'),x.getAttribute('Target')]));
  const shared=zip.file('xl/sharedStrings.xml')?xml(await zip.file('xl/sharedStrings.xml').async('string')):null;
- const strings=shared?[...shared.getElementsByTagNameNS(ns,'si')].map(x=>[...x.getElementsByTagNameNS(ns,'t')].map(t=>t.textContent).join('')):[];
+ const strings=shared?[...shared.getElementsByTagNameNS(ns,'si')].map(x=>[...x.getElementsByTagNameNS(ns,'t')].filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('')):[];
  const sheets={};for(const s of book.getElementsByTagNameNS(ns,'sheet')){
   if(only&&!only.includes(s.getAttribute('name')))continue;
   const target=relMap[s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')];
@@ -138,18 +155,76 @@ async function loadBook(file,only){
  }
  return {zip,book,sheets};
 }
-function salesData(s){
- const head=s.cells.get(2)||[];
- if(String(head[1]||'').trim()!=='契約日'||String(head[4]||'').trim()!=='担当'||String(head[5]||'').trim()!=='名前')throw Error('営業実績表の列配置が異なります。');
- const rows=[...s.cells.entries()].filter(([i,r])=>i>=5&&Number.isFinite(r[1])&&r[4]&&r[5]);
- const reps={};for(const [,r] of rows){const k=repName(r[4]),x=reps[k]??={fresh:0,cancel:0,op:0};x.fresh+=Number(r[64])||0;for(let col=46;col<=62;col++)x.op+=Number(r[col])||0;}
- for(const [i,r] of s.cancellations)if(i>=5&&Number.isFinite(r[1])&&r[2]&&r[3]){const k=repName(r[2]),x=reps[k]??={fresh:0,cancel:0};x.cancel+=Number(r[61])||0;}
- if(!rows.length)throw Error('営業の契約行が見つかりません。');
- const sheetMonth=Number(String(s.name||'').normalize('NFKC').match(/(?:^|[^0-9])([1-9]|1[0-2])月/)?.[1]);
- const months=rows.map(([,r])=>new Date(Date.UTC(1899,11,30)+Math.round(r[1])*86400000).getUTCMonth()+1);
- const sourceMonth=sheetMonth||[...new Set(months)].sort((a,b)=>months.filter(x=>x===b).length-months.filter(x=>x===a).length)[0];
- return {reps,rows:rows.length,sourceMonth};
+async function parseReport(file){
+ return snapshot(parseXls(await fileBytes(file)),repName);
 }
+function tableRow(target,values){
+ const tr=document.createElement('tr');
+ for(const [i,v] of values.entries()){
+  const cell=document.createElement(i?'td':'th');cell.textContent=String(v);tr.append(cell);
+ }
+ $(target).append(tr);
+}
+function renderInbox(sales,confirmed,map,col){
+ $('#snapshot').hidden=!sales;
+ $('#draft').hidden=!currentDraft;
+ if(sales){
+  $('#snapshot-title').textContent=sales.calendarYear+'年'+sales.sourceMonth+'月　営業速報';
+  $('#report-date').textContent='最終契約日 '+sales.sourceMonth+'月'+sales.lastDay+'日';
+  $('#snapshot-metrics').replaceChildren();
+  const net=sales.cancel===null?null:sales.fresh-sales.cancel;
+  for(const [label,value] of [['契約',sales.rows],['戸建真水',sales.fresh],['キャンセル真水',sales.cancel],['差引',net]]){
+   const item=document.createElement('span'),amount=document.createElement('strong');
+   amount.textContent=value===null?'未取得':value+'件';item.append(label,amount);$('#snapshot-metrics').append(item);
+  }
+  $('#snapshot-rows').replaceChildren();
+  for(const [name,r] of Object.entries(sales.reps)){
+   tableRow('#snapshot-rows',[name,r.rows,r.fresh,sales.cancel===null?'—':r.cancel,sales.cancel===null?'—':r.fresh-r.cancel]);
+  }
+  $('#tochigi-rows').replaceChildren();
+  const date=serial=>{
+   if(!Number.isFinite(serial))return '—';
+   const d=new Date(Date.UTC(1899,11,30)+Math.floor(serial)*86400000);
+   return (d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日';
+  };
+  for(const [i,row] of sales.records.entries()){
+   const items=Object.entries(row).filter(([k,v])=>(k.length>1||k>'J')&&v).map(([k,v])=>k+'×'+v);
+   tableRow('#tochigi-rows',[i+6,date(row.B),date(row.C),repName(row.E),row.J||'—',items.join('、')||'—']);
+  }
+  const result=confirmed&&compareTochigi(sales.records,confirmed.pk);
+  $('#snapshot-match').textContent=(result?
+   '確定表「栃木PK」'+result.count+'件中、速報と契約日・担当・名前・住所が一致 '+result.matched+'件。速報のみ '+result.missing+'件、確定表のみ '+result.extra+'件。':
+   '月次未確定。速報は年間の確定売上に含みません。')+(currentDraft?'　転記済みの下書きを保存できます。':'');
+ }
+ const gaps=differences(confirmed,map,col);
+ $('#comparison').hidden=!gaps.length;
+ $('#comparison-rows').replaceChildren();
+ if(gaps.length){
+  const total=gaps.find(x=>x.label==='合計');
+  const diff=v=>v==null?'未入力':(v>0?'+':'')+yen(v);
+  $('#comparison-title').textContent='月次と年間の差額'+(total?'　'+diff(total.annual==null?null:total.annual-total.monthly):'　合計は一致')+'　年間の入力を維持（内訳を確認）';
+  for(const x of gaps)tableRow('#comparison-rows',[x.label,x.ref,yen(x.monthly),x.annual==null?'未入力':yen(x.annual),diff(x.annual==null?null:x.annual-x.monthly)]);
+ }
+}
+async function makeDraft(file,sales){
+ const book=await loadBook(file,['栃木PK','栃木キャン','実績']);
+ return buildDraft(book,sales);
+}
+$('#choose-template').onchange=e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file||!currentSnapshot)return;
+ run(async()=>{
+  const when=identify(file.name);
+  if(when?.kind!=='template'||when.month!==Number(month.value)||when.year!==Number(year.value))throw Error('当月のファイルを「'+currentSnapshot.calendarYear+'.'+month.value+'月ひな形.xlsx」の名前で選択してください。');
+  const draft=await makeDraft(file,currentSnapshot);
+  await writeItem(storageKey('template'),file);
+  currentDraft=draft;$('#draft').hidden=false;
+  message('栃木PKに'+currentSnapshot.rows+'件転記しました。下書きを保存し、Excelで再計算・確認してください。','ok');
+ });
+};
+$('#draft').onclick=()=>{
+ if(currentDraft&&currentSnapshot)download(currentDraft,currentSnapshot.calendarYear+'.'+month.value+'月_栃木PK転記済み_未確定.xlsx');
+};
 function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Error('確定ファイルに「実績」シートがありません。');
  const g=(ref)=>value(s,ref);
  const sales={shared:g('D30'),existing:g('D31'),tenant:g('D32'),op:g('D33'),fixed:g('D34'),cancel:g('D35'),total:g('D13')};
@@ -181,7 +256,16 @@ function confirmedData(book){const s=book.sheets['実績']?.map;if(!s)throw Erro
  }
  if(!Object.keys(repCounts).length||Object.values(repCounts).reduce((sum,x)=>sum+x.fresh,0)!==counts.gain||Object.values(repCounts).reduce((sum,x)=>sum+x.result,0)!==counts.result||Object.values(repCounts).reduce((sum,x)=>sum+x.cancel,0)!==counts.cancel)throw Error('確定ファイルの担当者別真水と合計が一致しません。');
  }catch(error){repCountsError=error.message;}
- return {sales,m,counts,overall:g('D9'),repCancel,repSales,repNetSales,repCounts,repCountsError,opDetails:readOpDetails(s,repName)};
+ return {pk,sales,m,counts,overall:g('D9'),repCancel,repSales,repNetSales,repCounts,repCountsError,opDetails:readOpDetails(s,repName)};
+}
+function checkedConfirmation(book){
+ const d=confirmedData(book),s=book.sheets['実績'].map;
+ const required=['D9','D13','D14','D30','D31','D32','D33','D34','D35','G26','G28','G30','G31','G32','G33','G35',
+  ...['E','F'].flatMap(c=>[48,49,50,51].map(r=>c+r))];
+ const missing=required.find(ref=>!String(s[ref]??'').trim()||!Number.isFinite(Number(s[ref])));
+ if(missing)throw Error('実績 '+missing+' の計算結果がありません。Excelで再計算して保存してください。');
+ if(d.counts.result!==d.counts.gain-d.counts.cancel)throw Error('獲得とキャンセルの差が実績と一致しません。');
+ return d;
 }
 function setCell(sheet,ref,n){
  const doc=sheet.doc,data=doc.getElementsByTagNameNS(ns,'sheetData')[0];if(!data)throw Error('Excelのシート構造を読み取れません。');
@@ -264,12 +348,14 @@ function chartData(annual,d,n){
  return fiscalMonths.map(m=>{
   const col=monthCol(m,69),mc=monthCol(m,68),summary=storedSummaries[m];
   const total=value(dept,`${col}14`),sales=value(dept,`${col}15`),maintenance=value(dept,`${col}16`);
-  const annualPt=value(maint,`${mc}14`),annualEntered=total>0||sales>0||maintenance>0||annualPt>0;
+  const annualPt=value(maint,`${mc}14`),annualEntered=hasDepartmentData(dept,col)||annualPt>0;
   const entered=annualEntered||Boolean(summary)||m===n&&Boolean(d),selected=m===n&&Boolean(d);
   const actual=annualEntered?total:selected?d.overall:summary?.overall;
   const salesAmount=annualEntered?sales:selected?d.sales.total:summary?.sales;
   const maintenanceAmount=annualEntered?maintenance:selected?d.m.total:summary?.maintenance;
-  const personal=annualRepCounts(annual,m),fresh=personal?repTotal(personal,'result'):annualEntered?(value(dept,`${col}75`)||summary?.fresh||(selected?d.counts.result:0)):selected?d.counts.result:summary?.fresh;
+  const freshInput=dept[col+'75'];
+  const personal=annualRepCounts(annual,m),fresh=personal?repTotal(personal,'result'):
+   annualEntered&&String(freshInput??'').trim()!==''?value(dept,col+'75'):summary?.fresh??(selected?d.counts.result:null);
   return {month:m,actual:entered?actual:null,sales:entered?salesAmount:null,
    maintenance:entered?maintenanceAmount:null,fresh:entered?fresh:null,
    pt:entered?(annualPt||maintenanceAmount/yenPerPoint):null,
@@ -318,7 +404,7 @@ function renderProgress(annual,d,n){
  $('#pt-chart').innerHTML=barChart(data,[{key:'pt',name:'メンテPT',color:'#1e806d'}],'PT');
  $('#pt-note').textContent=data.some(x=>x.estimatedPt)?'※ 年間ファイルにPT未入力の月は、確定したメンテ売上 ÷ 4,200円で換算しています。':'';
  const now=data.find(x=>x.month===n),diff=(now?.actual||0)-monthlyTarget;
- $('#this-month-summary').innerHTML=[['目標達成率',`${Math.round((now?.actual||0)/monthlyTarget*100)}%`],['目標との差額',`${diff>=0?'+':''}${yen(diff)}`],['営業真水実績',`${now?.fresh??0}件`],['メンテPT',`${Number((now?.pt??0).toFixed(1))} PT`]].map(([label,val])=>`<div><span>${n}月 ${label}</span><strong>${val}</strong></div>`).join('');
+ $('#this-month-summary').innerHTML=[['目標達成率',`${Math.round((now?.actual||0)/monthlyTarget*100)}%`],['目標との差額',`${diff>=0?'+':''}${yen(diff)}`],['営業真水実績',`${now?.fresh??0}件`],['メンテPT',`${Number((now?.pt??0).toFixed(1))} PT`]].map(([label,val])=>`<div><span>${n}月 ${label}</span><strong>${now?.actual==null?'未入力':val}</strong></div>`).join('');
 }
 function updateAnnualRepCounts(book,d,n){
  // Keep the personal figures entered in the annual workbook, even when monthly figures differ.
@@ -327,23 +413,65 @@ function updateAnnualRepCounts(book,d,n){
  const sc=monthCol(n,68);
  ['浅野','小林','西沢','遠藤'].forEach((name,i)=>{
   const x=d.repCounts[name];if(!x)throw Error(`確定ファイルに${name}の真水実績がありません。`);
-  setCell(sales,`${sc}${13+i}`,x.fresh);setCell(sales,`${sc}${21+i}`,x.cancel);if(!setFormulaCache(sales,`${sc}${9+i}`,x.result))setCell(sales,`${sc}${9+i}`,x.result);
+  for(const [start,v] of [[13,x.fresh],[21,x.cancel],[9,x.result]]){
+   const r=[0,1,2,3].map(j=>start+j).find(r=>repName(sales.map['C'+r])===name);
+   if(!r)throw Error('営業の担当者欄を確認してください。');
+   if(!setFormulaCache(sales,sc+r,v))setCell(sales,sc+r,v);
+  }
  });
  book.zip.file(sales.path,serialize(sales.doc));
  let calc=book.book.getElementsByTagNameNS(ns,'calcPr')[0];if(!calc){calc=book.book.createElementNS(ns,'calcPr');book.book.documentElement.appendChild(calc);}
  calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');calc.setAttribute('calcMode','auto');
  book.zip.file('xl/workbook.xml',serialize(book.book));
 }
+// Some second-half 戸建 subtotals reference only シェアド. Expand this exact shared
+// formula to independent links before adjusting the imported month's subtotal.
+function prepareSubtotal(sheet,c){
+ const formulas=[...sheet.doc.getElementsByTagNameNS(ns,'f')];
+ // Row 78 already includes all three categories. Do not count that subtotal twice.
+ const gain=formulas.find(f=>f.parentElement.getAttribute('r')===c+'76');
+ if(gain?.textContent==='SUM('+c+'78:'+c+'81)'&&!gain.hasAttribute('si')&&sheet.map.D76==='獲得'){
+  gain.textContent='SUM('+c+'79:'+c+'81)';
+ }
+ const formula=formulas.find(f=>f.parentElement.getAttribute('r')===c+'31');
+ if(!formula||sheet.map.D31!=='戸建'||sheet.map.D41!=='既存')return;
+ const shared=formula.getAttribute('si');
+ const group=shared===null?[formula]:formulas.filter(f=>f.getAttribute('si')===shared);
+ const anchor=group.find(f=>f.textContent);
+ if(!anchor||anchor.textContent!==anchor.parentElement.getAttribute('r').replace('31','40')||
+    group.some(f=>!/^([E-P])31$/.test(f.parentElement.getAttribute('r'))))return;
+ for(const f of group){
+  const col=f.parentElement.getAttribute('r')[0];
+  for(const attr of ['si','ref','t'])f.removeAttribute(attr);
+  f.textContent=col===c?'SUM('+col+'40:'+col+'41)':col+'40';
+ }
+}
 async function updateAnnual(book,d,n){
  const annual=book.sheets['部署売上'],sales=book.sheets['営業'];if(!annual||!sales||!book.sheets['メンテ'])throw Error('年間ファイルに「部署売上」「営業」「メンテ」が揃っていません。');
- const c=monthCol(n,69),sc=monthCol(n,68),put=(r,v)=>setCell(annual,`${c}${r}`,v);
- for(const [r,k] of [[40,'shared'],[41,'existing'],[42,'tenant'],[43,'op'],[44,'fixed'],[45,'cancel']])put(r,d.sales[k]);
- [d.m.tochigi,d.m.koga].forEach((list,i)=>list.forEach((v,j)=>put((i?59:53)+j,v)));
+ const c=monthCol(n,69);
+ if(String(annual.map[c+'1']??'').normalize('NFKC').trim()!==n+'月')throw Error('部署売上の'+c+'列が'+n+'月ではありません。');
+ if(Math.abs(d.sales.total+d.m.total-d.overall)>1)throw Error(n+'月の合計に営業・メンテ以外の売上があります。');
+ prepareSubtotal(annual,c);
+ const put=(r,v)=>{
+  const ref=c+r;
+  if(r>=75&&annual.map[ref]&&Number(annual.map[ref])!==0)return;
+  if(!setFormulaCache(annual,ref,v))setCell(annual,ref,v);
+ };
+ for(const [r,,v] of departmentAmounts(d))put(r,v);
  const personal=annualRepCounts(book,n);
  for(const [r,key,fallback] of [[75,'result',d.counts.result],[76,'fresh',d.counts.gain],[77,'cancel',d.counts.cancel]]){const amount=personal?repTotal(personal,key):fallback;if(amount!==null)put(r,amount);}
  for(const [r,v] of [[78,d.counts.shared+d.counts.existing+d.counts.tenant],[79,d.counts.shared],[80,d.counts.existing],[81,d.counts.tenant],[82,d.counts.op],...[85,86,87,88].map((r,i)=>[r,d.counts.tochigi[i]]),...[90,91,92,93].map((r,i)=>[r,d.counts.koga[i]])])put(r,v);
  const tochigi=d.m.tochigi.reduce((a,b)=>a+b,0),koga=d.m.koga.reduce((a,b)=>a+b,0);
- for(const [r,v] of [[17,tochigi],[18,koga],[48,d.m.total],[49,tochigi],[50,koga],[52,tochigi],[58,koga],[14,d.overall],[15,d.sales.total],[16,d.m.total],[20,d.overall],[37,d.sales.total],[47,d.m.total]])setFormulaCache(annual,`${c}${r}`,v);
+ for(const [r,v] of [[17,tochigi],[18,koga],[48,d.m.total],[49,tochigi],[50,koga],[52,tochigi],[58,koga],
+  [14,d.overall],[15,d.sales.total],[16,d.m.total],[20,d.overall],[27,d.sales.total],[28,d.sales.total],
+  [30,d.sales.total-d.sales.fixed+d.sales.cancel],[31,d.sales.shared+d.sales.existing],[32,d.sales.tenant],
+  [33,d.sales.op],[34,d.sales.fixed],[35,d.sales.cancel],[37,d.sales.total],[39,d.sales.total-d.sales.fixed+d.sales.cancel],
+  [47,d.m.total]])setFormulaCache(annual,c+r,v);
+ for(let r=97;r<=100;r++){
+  const name=repName(annual.map['D'+r]);
+  const fresh=(personal?.rows||(!d.repCountsError&&d.repCounts))?.[name]?.fresh;
+  if(Number.isFinite(fresh)&&!String(annual.map[c+r]??'').trim())put(r,fresh);
+ }
  updateAnnualRepCounts(book,d,n);
  // Formula cells and unrelated months stay intact. Excel refreshes dependent cached values on open.
  let calc=book.book.getElementsByTagNameNS(ns,'calcPr')[0];if(!calc){calc=book.book.createElementNS(ns,'calcPr');book.book.documentElement.appendChild(calc);}calc.setAttribute('fullCalcOnLoad','1');calc.setAttribute('forceFullCalc','1');calc.setAttribute('calcMode','auto');
@@ -364,17 +492,15 @@ async function syncAnnual(){
   const cf=await readItem(key);
   if(!cf)continue;
   const c=monthCol(m,69);
-  if([14,15,16].some(r=>value(monthly,c+r)>0)){
+  if(hasDepartmentData(monthly,c)){
    if(annualRepCounts(book,m))continue;
    const d=await getConfirmed(cf,key);
    if(d.repCountsError)continue;
    updateAnnualRepCounts(book,d,m);
   }else{
-   const sf=await readItem(storageKey('sales',m,y));
-   if(!sf)continue;
-   const sales=salesData(parseXls(await fileBytes(sf)));
-   if(sales.sourceMonth!==m)throw Error(m+'月の営業実績表の月を確認してください。');
-   await updateAnnual(book,await getConfirmed(cf,key),m);
+   // The confirmed workbook already includes sales, cancellations and maintenance.
+   const source=await loadBook(cf,['実績','栃木キャン','栃木PK']);
+   await updateAnnual(book,checkedConfirmation(source),m);
   }
   count++;
  }
@@ -391,7 +517,7 @@ function render(annual,months,nextJune,sales,d,warnings){
  const n=Number(month.value),y=Number(year.value);
  const personal=annualRepCounts(annual,n);
  const current=chartData(annual,d,n).find(item=>item.month===n);
- const annualEntered=value(annual.sheets['部署売上']?.map||{},monthCol(n,69)+'14')>0;
+ const annualEntered=hasDepartmentData(annual.sheets['部署売上']?.map,monthCol(n,69));
  warnings.push(...(personal?.warnings||[]));
  if(d){
   if(d.repCountsError)warnings.push(personal?'月次確定ファイルの個人実績と合計に差があります。個人件数は年間ファイルの入力値を表示しています。':d.repCountsError);
@@ -426,7 +552,7 @@ function render(annual,months,nextJune,sales,d,warnings){
  showView();
 }
 
-async function validate(kind,picked,n,y){
+async function validate(kind,picked,n,y,automatic=false){
  const name=picked.name.normalize('NFKC');
  const date=name.match(/(20\d{2}|令和\d{1,2})[年.\-_ ]+\s*(\d{1,2})月/);
  if(kind!=='annual'&&date){
@@ -434,16 +560,20 @@ async function validate(kind,picked,n,y){
   if(calendarYear!==(n<6?y+1:y)||Number(date[2])!==n)throw Error('ファイル名と選択した年月が異なります。'+calendarYear+'年'+Number(date[2])+'月の枠を選んでください。');
  }
  if(kind==='sales'){
-  const parsed=salesData(parseXls(await fileBytes(picked)));
+  const parsed=await parseReport(picked);
+  if(parsed.calendarYear!==(n<6?y+1:y))throw Error('営業実績表の契約年が選択年度と異なります。');
   if(parsed.sourceMonth!==n)throw Error('この営業実績表は'+parsed.sourceMonth+'月です。選択月を確認してください。');
  }else if(kind==='confirmed'){
+  if(/未確定|転記済み|ひな形|雛形|テンプレート/.test(name))throw Error('下書きです。Excelで確認・再計算して月次確定ファイルとして保存してください。');
   const book=await loadBook(picked,['実績','栃木キャン','栃木PK']);
-  const data=confirmedData(book);
+  const data=checkedConfirmation(book);
+  const dates=Array.from({length:132},(_,i)=>Number(data.pk['B'+(i+6)])).filter(v=>Number.isFinite(v)&&v>20000);
+  if(automatic&&!dates.length&&!data.overall&&!data.m.total&&!data.sales.total)throw Error('空の月次確定ファイルは保留しました。');
+  if(dates.length&&!dates.some(v=>{
+   const date=new Date(Date.UTC(1899,11,30)+Math.floor(v)*86400000);
+   return date.getUTCFullYear()===y+(n<6?1:0)&&date.getUTCMonth()+1===n;
+  }))throw Error('栃木PKの契約日と対象年月が一致しません。');
   confirmationCache.delete(storageKey(kind,n,y));
-  if(!data.overall&&!data.m.total&&!data.sales.total) {
-   const sheet=book.sheets['実績'].map;
-   if(['D9','D13','D14'].some(key=>!String(sheet[key]??'').trim()||!Number.isFinite(Number(sheet[key]))))throw Error('確定表の売上を読み取れません。Excelで再計算して保存してください。');
-  }
  }else{
   const book=await loadBook(picked,['部署売上','営業','メンテ']);
   if(!book.sheets['部署売上']||!book.sheets['営業']||!book.sheets['メンテ'])throw Error('年間ファイルに「部署売上」「営業」「メンテ」がありません。');

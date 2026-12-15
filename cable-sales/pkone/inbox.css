@@ -1,0 +1,22 @@
+#inbox,.inbox-panel{margin:14px 0 10px;border:1px solid #c6d8e6;background:#fff;border-radius:12px;padding:14px 18px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+.inbox-head,.inbox-buttons,.inbox-metrics{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.inbox-head{justify-content:space-between}
+#inbox h2,.inbox-panel h2{font-weight:700;line-height:1.5;margin:0;font-size:17px}
+.inbox-buttons{gap:8px}
+.shell .inbox-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid #a5bfd3;border-radius:7px;background:white;color:#174369;font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;cursor:pointer;padding:7px 12px}
+.shell .inbox-button.accent{color:#fff;background:#19577a;border-color:#19577a}
+.shell .inbox-button:hover{box-shadow:0 0 0 2px #83becb60}
+.shell .inbox-button:focus-within{outline:2px solid #128397;outline-offset:2px}
+.inbox-button input{position:absolute;opacity:0;width:1px;height:1px}
+.inbox-button:disabled,.inbox-button:has(:disabled){opacity:.55;cursor:wait}
+#inbox summary,.inbox-panel summary{color:#174b6a;cursor:pointer;width:fit-content;font-weight:600;font-size:14px}
+#inbox p,.inbox-panel p{margin:5px 0 0;overflow-wrap:anywhere;color:#47627b;font-size:14px}
+#inbox details,.inbox-panel details{margin-top:6px}
+#inbox #sync-status.problem,#comparison{color:#884911}
+#comparison{background:#fff9ef;border-color:#ecc997}
+#comparison summary{color:inherit;font-size:16px}
+#comparison td,#comparison th,.inbox-panel td,.inbox-panel th{padding:5px 10px;font-size:14px;white-space:nowrap}
+#snapshot{border-left:4px solid #1c8375}
+.inbox-metrics{gap:8px 30px;margin:8px 0;color:#37576d}
+.inbox-metrics strong{font-size:21px;margin-left:.35em;color:#145a58;font-variant-numeric:tabular-nums}
+@media(max-width:600px){#inbox,.inbox-panel{padding:12px}.inbox-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}.inbox-metrics strong{display:block;margin:0}.shell .inbox-button{font-size:13px;padding:7px 9px}}
