@@ -1,7 +1,8 @@
 import {checkPrices} from './sales-calc.js?v=closing2';
 import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection,yenPerPoint} from './maintenance.js?v=20261214-1';
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
-import {readOpDetails,opDetailsRows,readAnnualOpDetails,resolveOpDetails} from './op-details.js?v=20261214-1';
+import {salesPreview,renderSalesView} from './sales-preview.js?v=preview1';
+import {readOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
 import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=closing2';
 import {setupInbox} from './sync.js?v=closing2';
@@ -365,18 +366,6 @@ function annualRepCounts(book,n){
  return {rows,warnings};
 }
 function repTotal(personal,key){const values=Object.values(personal.rows).map(x=>x[key]);return values.every(Number.isFinite)?values.reduce((a,b)=>a+b,0):null;}
-function renderRepRows(personal,d,sales){
- const rows=personal?.rows||d?.repCounts||{},count=v=>Number.isFinite(v)?v:'未入力';
- $('#reps').innerHTML=['浅野','小林','西沢','遠藤'].map(name=>{const x=rows[name]||{},amount=d?.repNetSales?.[name]??(d?.repSales[name]===undefined?null:d.repSales[name]-(d.repCancel[name]?.sales||0));return `<tr><th>${name}</th><td>${amount===null?'未取込':yen(amount)}</td><td>${count(x.result)}</td><td>${count(x.fresh)}</td><td>${count(x.cancel)}</td><td>${sales?sales.reps[name]?.op||0:'未取込'}</td></tr>`;}).join('');
- $('#rep-source').textContent=personal?'実績・戸建真水・キャンセル真水は③年間ファイルの「営業」シートを表示しています。担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。':'個人件数と担当売上は②月次確定ファイル、OP件数は①営業実績管理表の数値です。';
-}
-function renderOpDetails(annual,n,d){
- const data=resolveOpDetails(readAnnualOpDetails(annual.sheets['営業']?.map,n,repName),d?.opDetails);
- $('#op-reps').innerHTML=opDetailsRows(data);
- $('#op-source').textContent=data?.source==='monthly'?'②月次確定ファイルの「実績」シートの担当者別OP欄を表示しています（単位：件）。':data?`③年間ファイルの「営業」シートの${n}月を優先して表示しています。空欄の項目は②月次確定ファイルから補います（単位：件）。`:'②月次確定ファイル・③年間ファイルを選ぶと、担当者別のOP件数を表示します。';
- $('#op-note').textContent=data?.source==='monthly'?'合計は確定表の合計欄、空欄の場合は担当者別の合算です。空欄は0件、計算エラーは「要確認」と表示します。スマホでは表を左右に動かせます。':'合計は表示中の担当者別件数を足しています。年間ファイルの0件も入力値として優先します。スマホでは表を左右に動かせます。';
-}
-
 function sizeViewSummary(){
  for(const id of ['dashboard-summary','sales-summary']){
   const summary=$(`#${id}`);if(!summary||summary.closest('.view').hidden)continue;
@@ -639,12 +628,9 @@ function render(annual,months,nextJune,sales,d,warnings){
  $('#sales-total').textContent=amount(current.sales);
  $('#maintenance-total').textContent=amount(current.maintenance);
  renderProgress(annual,d,n);
- const count=v=>v==null?'未入力':v+'件';
- $('#sales-kpi').textContent=amount(current.sales);
- $('#shared-kpi').textContent=count(personal?repTotal(personal,'result'):d?.counts.result);
- $('#existing-kpi').textContent=count(personal?repTotal(personal,'fresh'):d?.counts.gain);
- $('#sales-rows').innerHTML=d?[['シェアド',d.counts.shared,d.sales.shared],['既存',d.counts.existing,d.sales.existing],['店子',d.counts.tenant,d.sales.tenant],['OP',d.counts.op,d.sales.op],['固定費',0,d.sales.fixed],['キャンセル控除',d.counts.cancel,-d.sales.cancel]].map(([name,count,amount])=>`<tr${name==='キャンセル控除'?' class="cancel-row"':''}><th>${name}</th><td>${count}</td><td>${yen(amount)}</td></tr>`).join(''):'<tr><td colspan="3">内訳は②月次確定ファイルから表示します。</td></tr>';
- renderRepRows(personal,d,sales);renderOpDetails(annual,n,d);
+ // Only the sales panel may supplement blanks from the selected month's report.
+ renderSalesView({$,yen,personal,confirmed:d,annual,month:n,normalizeName:repName,
+  salesTotal:current.sales,preview:salesPreview(sales,y,n)});
  const period=(n<6?y+1:y)+'年'+n+'月';
  $('#maintenance-month').innerHTML=maintenanceSection('月間メンテ実績',period,[months[n]],true);
  $('#maintenance-periods').innerHTML=maintenancePeriods(y,months,nextJune).map(items=>maintenanceSection(...items)).join('');

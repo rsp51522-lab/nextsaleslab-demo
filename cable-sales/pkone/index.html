@@ -54,6 +54,18 @@
     @media(max-width:1150px){#archive-months{grid-template-columns:repeat(6,1fr)}}
     @media(max-width:1050px){#maintenance .maintenance-details{grid-template-columns:1fr}}
     @media(max-width:600px){#archive-months{grid-template-columns:repeat(4,1fr)}.maintenance-period h2 span{display:block;margin-left:0}#maintenance .stat{padding:10px 6px}#maintenance .stat strong{font-size:24px}#maintenance .maintenance-details .card{padding:12px}#maintenance th,#maintenance td{padding:5px 4px}#maintenance table{font-size:16px}#archive{padding:10px}.maintenance-period h2{font-size:23px}}
+    #sales-preview-note{margin:0;padding:7px 12px;border-radius:8px;background:#e0f3ed;color:#124f47;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
+    #sales-preview-note strong{margin-right:12px}
+    #sales-summary .sales-preview-value{text-decoration:underline dotted #198276;text-underline-offset:.21em;text-decoration-thickness:1.5px}
+    #sales-summary .stat .sales-preview-value{text-decoration-thickness:2px;text-underline-offset:.14em}
+    #sales-categories table{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+    #sales-categories th,#sales-categories td{padding-inline:4px;white-space:nowrap}
+    #sales-categories tbody th{font-size:16px}
+    #sales-categories td{font-size:clamp(15px,1.24vw,18px)}
+    #sales-details .rep-table{min-width:0;width:100%}
+    #sales-details .rep-table td{font-variant-numeric:tabular-nums}
+    @media(min-width:1151px) and (max-width:1350px){#sales-breakdown{grid-template-columns:minmax(300px,1fr) minmax(0,1.7fr)}#sales-categories.card{padding-inline:12px}#sales-details th,#sales-details td{padding-inline:4px}}
+    @media(max-width:600px){#sales-details .rep-table{min-width:495px}#sales-summary #sales-categories{padding-inline:10px}}
   </style>
 </head>
 <body><main class="shell">
@@ -140,11 +152,12 @@
     <section id="sales-view" class="view" hidden>
       <div id="sales-summary">
       <h2>営業実績</h2>
+      <p id="sales-preview-note" hidden><strong>営業速報</strong><span id="sales-preview-message"></span></p>
       <div class="grid kpi-grid"><div class="stat"><span>営業の合計売上</span><strong id="sales-kpi"></strong></div><div class="stat"><span>真水実績合計</span><strong id="shared-kpi"></strong></div><div class="stat"><span>真水獲得合計</span><strong id="existing-kpi"></strong></div></div>
       <div id="sales-breakdown">
-      <div class="card" id="sales-categories"><h3>売上区分</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数</th><th>確定売上</th></tr></thead><tbody id="sales-rows"></tbody></table></div></div>
+      <div class="card" id="sales-categories"><h3>売上区分</h3><div class="scroll"><table><thead><tr><th>区分</th><th>件数</th><th id="category-sales-label">売上</th></tr></thead><tbody id="sales-rows"></tbody></table></div></div>
       <div id="sales-details">
-      <div class="card" id="rep-details"><h3>担当者別</h3><div class="scroll"><table class="rep-table"><thead><tr><th>担当</th><th>確定表の担当売上</th><th>実績</th><th>戸建真水</th><th>キャンセル真水</th><th>OP件数</th></tr></thead><tbody id="reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p id="rep-source" class="sub"></p><p class="sub">担当売上は確定表の担当別元売上から、その担当のキャンセル売上を控除しています。固定費と未配賦の差額は担当者別に含めません。</p></details></div>
+      <div class="card" id="rep-details"><h3>担当者別</h3><div class="scroll"><table class="rep-table"><thead><tr><th>担当</th><th id="rep-sales-label">担当売上</th><th>実績</th><th>戸建真水</th><th>キャンセル真水</th><th>OP件数</th></tr></thead><tbody id="reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p id="rep-source" class="sub"></p><p class="sub">担当売上は各担当のキャンセル額を控除した金額です。固定費と未配賦の差額は担当者別に含めません。</p></details></div>
       <div class="card" id="op-details"><h3>担当者別OP実績</h3><div class="scroll" role="region" aria-label="担当者別OP実績。横にスクロールできます" tabindex="0"><table class="op-table"><thead><tr><th scope="col">担当</th><th scope="col">電話</th><th scope="col">電気</th><th scope="col">スマホ</th><th scope="col">カメラ</th><th scope="col">安心</th><th scope="col">NHK</th></tr></thead><tbody id="op-reps"></tbody></table></div><details class="source-details"><summary>集計元・計算方法</summary><p class="sub" id="op-source">②月次確定ファイル・③年間ファイルから担当者別のOP件数を表示します（単位：件）。</p><p class="sub" id="op-note">合計は確定ファイルの58行目です。空欄は0件、計算エラーは「要確認」と表示します。スマホでは表を左右に動かせます。</p></details></div>
       </div>
       </div>
@@ -156,7 +169,7 @@
       <div id="maintenance-periods"></div>
       <p class="sub">実績がある月だけを集計します。下期の6月は翌年度のデータを使用します。年間実績は6月〜翌5月です。</p>
     </section>
-    <p id="sales-help" class="sub">個人の実績・戸建真水・キャンセル真水は年間ファイルの入力値を優先して表示します。担当売上は月次確定ファイル、OP件数は営業実績管理表から読み込みます。保存した年間ファイルはExcelで開くと数式が再計算されます。</p>
+    <p id="sales-help" class="sub">営業速報は画面上の空欄を補います。②を登録すると確定値が優先されます。速報はダッシュボードの確定売上や年間ファイルに加算されません。</p>
     <div id="warning" class="warning" hidden></div>
   </section>
-</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261215-closing2"></script></body></html>
+</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261215-preview1"></script></body></html>
