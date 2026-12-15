@@ -149,4 +149,5 @@ export function renderSalesView({$,yen,personal,confirmed,annual,month,normalize
  if(pricesUsed&&preview?.missing.length)details.push('単価未設定分を除いています。');
  if(preview?.warning)details.push(preview.warning);
  $('#sales-preview-message').textContent=details.join('');
+ return kpis;
 }

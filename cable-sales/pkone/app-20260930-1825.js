@@ -1,7 +1,8 @@
 import {checkPrices} from './sales-calc.js?v=closing2';
-import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection,yenPerPoint} from './maintenance.js?v=20261214-1';
+import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection} from './maintenance.js?v=20261214-1';
+import {departmentMonth,monthlyTarget,renderSelectedMonth} from './dashboard.js?v=month1';
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
-import {salesPreview,renderSalesView} from './sales-preview.js?v=preview1';
+import {salesPreview,renderSalesView} from './sales-preview.js?v=month1';
 import {readOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
 import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=closing2';
@@ -380,7 +381,6 @@ function showView(){
  $('#sales-help').hidden=view!=='sales-view'||!detailAvailable;
  if(!$('#result').hidden){window.scrollTo({top:0,behavior:'auto'});if(view!=='maintenance')requestAnimationFrame(sizeViewSummary);}
 }
-const monthlyTarget=4500000;
 function ensureDashboardCharts(){
  const dashboard=$('#dashboard');
  if(!dashboard)throw Error('ダッシュボードの表示領域が見つかりません。ページを再読み込みしてください。');
@@ -400,23 +400,16 @@ function ensureDashboardCharts(){
  }
  if(!$('#pt-note')){const note=document.createElement('p');note.id='pt-note';note.className='sub';$('#pt-chart').after(note);}
 }
-function chartData(annual,d,n){
+function chartData(annual,months){
  const dept=annual.sheets['部署売上']?.map||{},maint=annual.sheets['メンテ']?.map||{};
  return fiscalMonths.map(m=>{
   const col=monthCol(m,69),mc=monthCol(m,68),summary=storedSummaries[m];
-  const total=value(dept,`${col}14`),sales=value(dept,`${col}15`),maintenance=value(dept,`${col}16`);
-  const annualPt=value(maint,`${mc}14`),annualEntered=hasDepartmentData(dept,col)||annualPt>0;
-  const entered=annualEntered||Boolean(summary)||m===n&&Boolean(d),selected=m===n&&Boolean(d);
-  const actual=annualEntered?total:selected?d.overall:summary?.overall;
-  const salesAmount=annualEntered?sales:selected?d.sales.total:summary?.sales;
-  const maintenanceAmount=annualEntered?maintenance:selected?d.m.total:summary?.maintenance;
-  const freshInput=dept[col+'75'];
-  const personal=annualRepCounts(annual,m),fresh=personal?repTotal(personal,'result'):
-   annualEntered&&String(freshInput??'').trim()!==''?value(dept,col+'75'):summary?.fresh??(selected?d.counts.result:null);
-  return {month:m,actual:entered?actual:null,sales:entered?salesAmount:null,
-   maintenance:entered?maintenanceAmount:null,fresh:entered?fresh:null,
-   pt:entered?(annualPt||maintenanceAmount/yenPerPoint):null,
-   estimatedPt:entered&&!annualPt&&Boolean(maintenanceAmount)};
+  const figures=departmentMonth({dept,col,summary,maintenanceRecord:months[m],annualPt:value(maint,mc+'14')});
+  const personal=annualRepCounts(annual,m);
+  if(personal)figures.fresh=repTotal(personal,'result');
+  // Keep period totals tied to the confirmed files, independent of the selected month's preview.
+  const actual=hasDepartmentData(dept,col)?value(dept,col+'14'):summary?.overall??null;
+  return {month:m,actual,...figures};
  });
 }
 function barChart(data,series,unit){
@@ -432,9 +425,8 @@ function barChart(data,series,unit){
  const legend=series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join('');
  return `<svg class="line-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${series.map(s=>s.name).join('・')}の月別縦棒グラフ">${guide}${bars}${labels}</svg><div class="chart-legend">${legend}</div>`;
 }
-function renderProgress(annual,d,n){
+function renderProgress(data){
  ensureDashboardCharts();
- const data=chartData(annual,d,n);
  const max=Math.ceil(Math.max(monthlyTarget,...data.map(v=>Math.max(v.actual||0,(v.sales||0)+(v.maintenance||0))))*1.15/1000000)*1000000;
  const left=64,right=24,top=22,bottom=44,width=700,height=440;
  const x=i=>left+i*(width-left-right)/11,y=v=>height-bottom-v/max*(height-top-bottom);
@@ -459,9 +451,7 @@ function renderProgress(annual,d,n){
  $('#period-progress').innerHTML=periods.map(([label,period,items])=>{const actual=items.reduce((sum,v)=>sum+(v.actual||0),0),target=items.length*monthlyTarget,count=items.filter(v=>v.actual!==null).length;return `<section class="period-card"><h3>${label}<span>（${period}）</span></h3><dl><div class="target"><dt>目標</dt><dd>${yen(target)}</dd></div><div><dt>実績</dt><dd>${yen(actual)}</dd></div><div><dt>稼働</dt><dd>${count}/${items.length}か月</dd></div><div class="progress"><dt>進捗</dt><dd>${Math.round(actual/target*100)}%</dd></div></dl></section>`;}).join('');
  $('#fresh-chart').innerHTML=barChart(data,[{key:'fresh',name:'戸建真水実績',color:'#2876a7'}],'件');
  $('#pt-chart').innerHTML=barChart(data,[{key:'pt',name:'メンテPT',color:'#1e806d'}],'PT');
- $('#pt-note').textContent=data.some(x=>x.estimatedPt)?'※ 年間ファイルにPT未入力の月は、確定したメンテ売上 ÷ 4,200円で換算しています。':'';
- const now=data.find(x=>x.month===n),diff=(now?.actual||0)-monthlyTarget;
- $('#this-month-summary').innerHTML=[['目標達成率',`${Math.round((now?.actual||0)/monthlyTarget*100)}%`],['目標との差額',`${diff>=0?'+':''}${yen(diff)}`],['営業真水実績',`${now?.fresh??0}件`],['メンテPT',`${Number((now?.pt??0).toFixed(1))} PT`]].map(([label,val])=>`<div><span>${n}月 ${label}</span><strong>${now?.actual==null?'未入力':val}</strong></div>`).join('');
+ $('#pt-note').textContent=data.some(x=>x.maintenance===null&&x.pt!==null)?'売上が未入力でPTの記載がある月は、年間表のPTを表示します。':'';
 }
 function updateAnnualRepCounts(book,d,n,linked=false){
  // Keep the personal figures entered in the annual workbook, even when monthly figures differ.
@@ -611,7 +601,7 @@ async function syncAnnual(){
 function render(annual,months,nextJune,sales,d,warnings){
  const n=Number(month.value),y=Number(year.value);
  const personal=annualRepCounts(annual,n);
- const current=chartData(annual,d,n).find(item=>item.month===n);
+ const data=chartData(annual,months),current=data.find(item=>item.month===n);
  const annualEntered=hasDepartmentData(annual.sheets['部署売上']?.map,monthCol(n,69));
  warnings.push(...(personal?.warnings||[]));
  if(d){
@@ -623,14 +613,11 @@ function render(annual,months,nextJune,sales,d,warnings){
  }
  if(sales&&sales.sourceMonth!==n)warnings.push('営業実績表の月を確認してください。');
  $('#warning').hidden=!warnings.length;$('#warning').textContent=warnings.join('　');
- const amount=v=>v==null?'未入力':yen(v);
- $('#total').textContent=amount(current.actual);
- $('#sales-total').textContent=amount(current.sales);
- $('#maintenance-total').textContent=amount(current.maintenance);
- renderProgress(annual,d,n);
- // Only the sales panel may supplement blanks from the selected month's report.
- renderSalesView({$,yen,personal,confirmed:d,annual,month:n,normalizeName:repName,
-  salesTotal:current.sales,preview:salesPreview(sales,y,n)});
+ renderProgress(data);
+ const preview=salesPreview(sales,y,n);
+ const kpis=renderSalesView({$,yen,personal,confirmed:d,annual,month:n,normalizeName:repName,
+  salesTotal:current.sales,preview});
+ renderSelectedMonth({$,yen,current,kpis,preview});
  const period=(n<6?y+1:y)+'年'+n+'月';
  $('#maintenance-month').innerHTML=maintenanceSection('月間メンテ実績',period,[months[n]],true);
  $('#maintenance-periods').innerHTML=maintenancePeriods(y,months,nextJune).map(items=>maintenanceSection(...items)).join('');
