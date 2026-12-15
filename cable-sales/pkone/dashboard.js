@@ -38,7 +38,7 @@ export function selectedMonth(current,[salesKpi,resultKpi]){
  const provisional=total!==null&&(partial||salesKpi.preview);
  return {sales,maintenance,fresh,pt,total,partial,provisional,invalidMaintenance,
   salesPreview:salesKpi.preview,freshPreview:resultKpi.preview,
-  progress:total===null?null:Math.round(total/monthlyTarget*100),
+  progress:total===null?null:total<monthlyTarget&&total>=monthlyTarget*0.995?Math.floor(total/monthlyTarget*1000)/10:Math.round(total/monthlyTarget*100),
   difference:total===null?null:total-monthlyTarget};
 }
 
@@ -63,6 +63,19 @@ export function renderSelectedMonth({$,yen,current,kpis,preview}){
  const note=$('#dashboard-note');
  note.textContent=info.join('');
  note.hidden=!info.length;
+ const reached=v.total!==null&&v.total>=monthlyTarget;
+ const filled=v.total===null?0:Math.min(100,Math.max(0,v.total/monthlyTarget*100));
+ const color=reached?'#1468c3':'#dc3545';
+ const arc=$('#goal-arc');
+ arc.setAttribute('stroke',color);
+ arc.setAttribute('stroke-dasharray',filled+' 100');
+ $('#goal-heading').textContent=month+'月 目標達成率'+(v.provisional?'（速報）':'');
+ const rate=$('#goal-rate');
+ rate.textContent=v.invalidMaintenance?'要確認':v.progress===null?'未入力':v.progress+'%';
+ rate.style.color=v.total===null?'#61758b':color;
+ rate.style.fontSize=rate.textContent.length>4?'24px':'';
+ const status=v.total===null?'':reached?(v.difference===0?'目標達成':yen(v.difference)+' 超過'):'あと '+yen(-v.difference);
+ $('#goal-caption').textContent='目標 '+monthlyTarget/10000+'万円'+(status?'　'+status:'');
  const ptText=n=>points.format(n)+' PT';
  const rows=[
   ['目標達成率',v.progress,n=>n+'%',v.provisional,v.invalidMaintenance],
