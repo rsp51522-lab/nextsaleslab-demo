@@ -2,7 +2,8 @@ import {checkPrices} from './sales-calc.js?v=closing2';
 import {fiscalMonths,maintenanceMonth,maintenancePeriods,maintenanceSection} from './maintenance.js?v=20261214-1';
 import {departmentMonth,monthlyTarget,renderSelectedMonth} from './dashboard.js?v=id1';
 import {archiveStatus,backupFiles,readBackup,storeMissing} from './archive.js?v=20261214-1';
-import {salesPreview,renderSalesView} from './sales-preview.js?v=month1';
+import {salesPreview,salesMonth,renderSalesView} from './sales-preview.js?v=mobile1';
+import {packMonth,readMobile,mobileFile,needsConfirmation} from './mobile-view.js?v=mobile1';
 import {readOpDetails} from './op-details.js?v=20261214-1';
 import {parseXls} from '../parser.js';
 import {snapshot,compareTochigi,departmentAmounts,differences,hasDepartmentData,identify,masterKey} from './inbox.js?v=closing2';
@@ -19,6 +20,8 @@ for(const n of fiscalMonths)month.add(new Option(`${n}月`,n));
 for(let y=2026;y<=Math.max(2028,new Date().getFullYear()+1);y++)year.add(new Option(`${y}年度`,y));
 let db,storedSummaries={},detailAvailable=false,hasMaintenance=false;
 let busy=true,currentSnapshot=null,currentDraft=null;
+let portable=null,exportView=null;
+const phoneKey=y=>'pkone:phone:'+y;
 const confirmationCache=new Map();
 function storageKey(kind,n=Number(month.value),y=Number(year.value)){return `${y}:${n}:${kind}`;}
 function openStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open('pkone-monthly-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('items');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
@@ -45,6 +48,7 @@ function setBusy(state){
  for(const el of document.querySelectorAll('#inbox input,#inbox button,#snapshot input,#snapshot button'))el.disabled=busy||!db;
  for(const el of document.querySelectorAll('#year,#month,#file-imports input,#archive input,#archive button'))el.disabled=busy||!db;
  $('#save').disabled=busy||!files.annual;
+ for(const el of document.querySelectorAll('#transfer input,#transfer button'))el.disabled=busy||!db;
 }
 function message(text,style=''){
  $('#status').textContent=text;
@@ -64,6 +68,19 @@ async function getConfirmed(file,key){
  return data;
 }
 async function loadSelection(){
+ const fy=Number(year.value);
+ const saved=await readItem(phoneKey(fy));
+ portable=saved?.active?readMobile(saved.text):null;
+ exportView=null;
+ $('#toggle-view').hidden=!saved;
+ $('#toggle-view').textContent=portable?'この端末の実績に戻る':'保存済みのスマホ用実績を見る';
+ for(const id of ['file-imports','inbox','archive','save','export-mobile'])$('#'+id).hidden=!!portable;
+ for(const option of month.options){
+  const m=Number(option.value);
+  const info=portable?.months[m];
+  option.textContent=m+'月'+(portable?(!info?'　未入力':info.view.kpis[0].preview?'　速報':''):'');
+ }
+ if(portable){renderPortable(portable);return;}
  currentSnapshot=currentDraft=null;
  $('#draft').hidden=true;$('#estimate').hidden=true;
  $('#snapshot').hidden=$('#comparison').hidden=true;
@@ -121,6 +138,20 @@ async function loadSelection(){
  const badge=$('#link-state');
  badge.textContent=linked?(map&&!differences(confirmed,map,monthCol(n,69)).length?'② 登録済み　③ 年間表に反映済み':map?'②と③の差額を確認してください。':'③ 年間ファイルを登録してください。'):'';
  badge.hidden=!linked;
+ exportView=async()=>{
+  const packed={};
+  for(const row of chartData(annual,months)){
+   const m=row.month;
+   const report=m===n?sales:activeKeys.has(storageKey('sales',m,y))?await parseReport(await readItem(storageKey('sales',m,y))):null;
+   const preview=salesPreview(report,y,m);
+   const personal=annualRepCounts(annual,m);
+   const d=storedSummaries[m]?.data;
+   if(!personal&&!d&&!preview&&!months[m]&&[row.actual,row.sales,row.maintenance,row.pt].every(v=>v==null))continue;
+   const view=salesMonth({personal,confirmed:d,annual,month:m,normalizeName:repName,salesTotal:row.sales,preview});
+   packed[m]=packMonth(row,months[m],view,preview);
+  }
+  return mobileFile(y,packed,nextJune);
+ };
  render(annual,months,nextJune,sales,confirmed,warnings);
 }
 async function initialize(){
@@ -133,8 +164,9 @@ async function initialize(){
   year.value=String(selected?.year||Math.max(2026,fy));
   month.value=String(selected?.month||lastMonth);
   await loadSelection();
+  if(!portable&&new URLSearchParams(location.search).get('mobile')==='1')$('#transfer').open=true;
  });
- if(db)setupInbox({db,year,month,run,readItem,writeItem,validate,loadBook,parseReport,active:()=>busy,
+ if(db)setupInbox({db,year,month,run,readItem,writeItem,validate,loadBook,parseReport,active:()=>busy||!!portable,
   refresh:async()=>{confirmationCache.clear();files.annual=await readItem(year.value+':annual');await refreshAfterImport();}});
 }
 
@@ -190,7 +222,7 @@ function renderInbox(sales,confirmed,map,col){
   for(const [name,r] of Object.entries(sales.reps)){
    tableRow('#snapshot-rows',[name,r.rows,r.fresh,sales.cancel===null?'—':r.cancel,sales.cancel===null?'—':r.fresh-r.cancel]);
   }
-  $('#tochigi-rows').replaceChildren();
+  $('#contract-rows').replaceChildren();
   const date=serial=>{
    if(!Number.isFinite(serial))return '—';
    const d=new Date(Date.UTC(1899,11,30)+Math.floor(serial)*86400000);
@@ -198,7 +230,7 @@ function renderInbox(sales,confirmed,map,col){
   };
   for(const [i,row] of sales.records.entries()){
    const items=Object.entries(row).filter(([k,v])=>(k.length>1||k>'J')&&v).map(([k,v])=>k+'×'+v);
-   tableRow('#tochigi-rows',[i+6,date(row.B),date(row.C),repName(row.E),row.J||'—',items.join('、')||'—']);
+   tableRow('#contract-rows',[i+6,date(row.B),date(row.C),repName(row.E),row.J||'—',items.join('、')||'—']);
   }
   const result=confirmed&&compareTochigi(sales.records,confirmed.pk);
   $('#snapshot-match').textContent=(result?
@@ -378,6 +410,7 @@ function showView(){
  const view=location.hash==='#sales'?'sales-view':location.hash==='#maintenance'?'maintenance':'dashboard';
  for(const id of ['dashboard','sales-view','maintenance'])$(`#${id}`).hidden=id!==view||(view==='sales-view'&&!detailAvailable)||(view==='maintenance'&&!hasMaintenance);
  $('#empty-view').hidden=view==='dashboard'||(view==='maintenance'?hasMaintenance:detailAvailable);
+ $('#empty-view').textContent=portable?'スマホ用ファイルにこの月の実績はありません。新しいファイルは「スマホ用を開く」から読み込めます。':'この月の実績がこのブラウザにありません。PCから移す場合は「スマホ用を開く」を選んでください。';
  $('#sales-help').hidden=view!=='sales-view'||!detailAvailable;
  if(!$('#result').hidden){window.scrollTo({top:0,behavior:'auto'});if(view!=='maintenance')requestAnimationFrame(sizeViewSummary);}
 }
@@ -729,6 +762,70 @@ for(const kind of Object.keys(files))$('#'+kind).addEventListener('change',e=>{
   files[kind]=picked;
   await refreshAfterImport(kind==='confirmed'?(files.annual?n+'月の②「実績」を年間表「部署売上」に反映しました。更新版は上のボタンで保存できます。':'②を保管しました。③に年間ファイルを登録すると反映されます。'):'');
  });
+});
+function renderPortable(file){
+ const n=Number(month.value),y=file.year,item=file.months[n];
+ const data=fiscalMonths.map(m=>file.months[m]?.row??{month:m,actual:null,sales:null,fresh:null,maintenance:null,pt:null});
+ const current=data.find(r=>r.month===n);
+ const records=Object.fromEntries(fiscalMonths.map(m=>[m,file.months[m]?.record]));
+ const period=(n<6?y+1:y)+'年'+n+'月';
+ $('#snapshot').hidden=$('#comparison').hidden=true;
+ $('#warning').hidden=!item?.view.different;
+ $('#warning').textContent=item?.view.different?'年間ファイルの営業売上と月次確定ファイルに差があります。合計は年間ファイル、内訳は月次確定ファイルの金額です。':'';
+ renderProgress(data);
+ const preview=item?.preview;
+ const kpis=renderSalesView({$,yen,view:item?.view,preview,annual:{sheets:{}},month:n,normalizeName:repName});
+ renderSelectedMonth({$,yen,current,kpis,preview});
+ $('#maintenance-month').innerHTML=maintenanceSection('月間メンテ実績',period,[records[n]],true);
+ $('#maintenance-periods').innerHTML=maintenancePeriods(y,records,file.nextJune).map(items=>maintenanceSection(...items)).join('');
+ if(!records[n]&&current.maintenance!=null){
+  $('#maintenance-kpi').textContent=yen(current.maintenance);
+  $('#maintenance-month .coverage').textContent='この月はメンテの合計のみです。';
+ }
+ detailAvailable=Boolean(item);
+ hasMaintenance=Boolean(current.maintenance!=null||file.nextJune||Object.values(records).some(Boolean));
+ $('#result').hidden=false;
+ const date=new Date(file.created).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+ const kind=!item?'未入力':kpis[0].preview?'営業速報':item.view.confirmed?'確定表あり':'集計';
+ message(period+'　'+kind+'　スマホ用 '+file.present.length+'か月分（'+date+' 作成）',item?'ok':'');
+ showView();
+}
+
+$('#export-mobile').onclick=()=>run(async()=>{
+ if(!exportView)throw Error('この年度の実績を読み込んでください。');
+ message('年度内の実績をまとめています…');
+ const text=await exportView(),file=readMobile(text);
+ const incomplete=file.present.filter(m=>file.months[m].preview&&file.months[m].view.kpis[0].value===null);
+ if(incomplete.length&&!confirm(incomplete.map(m=>m+'月').join('・')+'の営業売上が未入力です。単価やキャンセルを確認する前に、件数だけで保存しますか？')){
+  message('保存を取り消しました。営業単価とキャンセルをご確認ください。');return;
+ }
+ download(new Blob([text],{type:'application/json'}),'PKONE_'+file.year+'年度_スマホ用.json');
+ message(file.present.map(m=>m+'月').join('・')+'の集計を保存しました。スマホで「スマホ用を開く」から選択してください。','ok');
+});
+$('#open-mobile').onchange=e=>{
+ const picked=e.target.files[0];e.target.value='';
+ if(!picked)return;
+ run(async()=>{
+  if(picked.size>100000)throw Error('スマホ用のJSONファイルを選んでください。');
+  const text=await picked.text(),file=readMobile(text),y=file.year;
+  if(![...year.options].some(opt=>Number(opt.value)===y))throw Error('選択可能な年度のファイルを使用してください。');
+  const old=await readItem(phoneKey(y));
+  if(old){
+   const prior=readMobile(old.text);
+   if(needsConfirmation(prior,file)&&!confirm('前回より古いか、前回の実績が一部ないファイルです。スマホ用の表示を差し替えますか？'))return;
+  }
+  await writeItem(phoneKey(y),{active:true,text});
+  $('#transfer').open=false;
+  year.value=String(y);month.value=String(file.present.at(-1));
+  await writeItem('selection',{year:y,month:Number(month.value)});
+  await loadSelection();
+ });
+};
+$('#toggle-view').onclick=()=>run(async()=>{
+ const key=phoneKey(year.value),saved=await readItem(key);
+ if(!saved)return;
+ await writeItem(key,{...saved,active:!portable});
+ await loadSelection();
 });
 function selectPeriod(){
  if(!db)return;

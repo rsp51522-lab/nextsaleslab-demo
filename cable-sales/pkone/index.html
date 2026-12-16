@@ -65,7 +65,7 @@
     #sales-details .rep-table{min-width:0;width:100%}
     #sales-details .rep-table td{font-variant-numeric:tabular-nums}
     @media(min-width:1151px) and (max-width:1350px){#sales-breakdown{grid-template-columns:minmax(300px,1fr) minmax(0,1.7fr)}#sales-categories.card{padding-inline:12px}#sales-details th,#sales-details td{padding-inline:4px}}
-    @media(max-width:600px){#sales-details .rep-table{min-width:495px}#sales-summary #sales-categories{padding-inline:10px}}
+    @media(max-width:600px){#sales-summary #sales-categories{padding-inline:10px}}
   
     .goal-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     #dashboard-summary .goal-layout .kpi-grid{display:grid;grid-template-columns:1fr;gap:9px}
@@ -130,6 +130,30 @@
       html{scroll-padding-top:165px}
       .shell>header .toolbar .primary{width:100%}
     }
+    #transfer{margin:10px 0;color:#24496e;font-size:15px}
+    #transfer summary{cursor:pointer;font-weight:700;padding:5px 0}
+    #transfer p{margin:6px 0;line-height:1.5;font-size:14px}
+    .transfer-actions{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0}
+    .transfer-actions button,.transfer-actions label{position:relative;cursor:pointer;padding:10px 12px;font:inherit;font-weight:bold;color:#17365d;background:#fff;border:1px solid #adbfce;border-radius:8px}
+    .transfer-actions label{color:white;background:#145f57}
+    .transfer-actions label:focus-within{outline:2px solid #17365d}
+    .transfer-actions input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
+    @media(max-width:600px){.transfer-actions label{order:-1}#transfer{font-size:14px}#transfer p{font-size:13px}}
+    @media(max-width:600px){
+      .shell{padding-inline:clamp(10px,4vw,20px)}
+      #sales-details .card h3{font-size:16px;padding-right:110px}
+      #sales-details .source-details summary{font-size:12px}
+      #sales-details .rep-table,#sales-details #reps{display:block;width:100%;position:relative}
+      #sales-details .rep-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      #sales-details #reps tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 0;row-gap:5px;border-top:1px solid #dbe6f0}
+      #sales-details #reps tr>*{padding:2px 0;border:none;text-align:center}
+      #sales-details #reps tr th{grid-column:span 2;text-align:left;font-weight:700}
+      #sales-details #reps tr td:nth-child(2){grid-column:span 2;text-align:right;font-weight:700}
+      #sales-details #reps td[data-label]::before{display:block;content:attr(data-label);font-size:clamp(11px,3vw,13px);margin-bottom:3px;color:#4c6680}
+      #sales-details .op-table tr>*{padding:5px 1px;font-size:clamp(12px,3.6vw,15px)}
+      #sales-details .op-table thead th{font-size:clamp(11px,3.1vw,13px)}
+      #sales-view #sales-categories tr>*{padding:6px 3px;font-size:clamp(14px,4vw,17px)}
+    }
   </style>
 </head>
 <body><main class="shell">
@@ -140,6 +164,16 @@
     <label class="input-card"><strong>③ 年間ファイル (.xlsx)</strong><input id="annual" type="file" accept=".xlsx"><span class="file-choose">ファイルを選択</span><p id="annual-name">未選択</p></label>
     <p class="sidebar-help">①②は月別、③は年度別にこのブラウザに保管します。同じ枠に選び直すと差し替わります。</p>
   </div>
+  <details id="transfer">
+    <summary>スマホで実績を見る</summary>
+    <div class="transfer-actions">
+      <button id="export-mobile" type="button">スマホ用に保存</button>
+      <label>スマホ用を開く<input id="open-mobile" type="file" accept=".json,application/json"></label>
+      <button id="toggle-view" type="button" hidden></button>
+    </div>
+    <p>PCで保存したJSONをスマホに移し、「スマホ用を開く」で選びます。集計と担当者別実績が入ります。顧客情報・単価表・Excelは含みません。</p>
+    <p>実績はこのブラウザに保存されます。自動同期はありません。PCで更新したら、もう一度保存してスマホで開いてください。</p>
+  </details>
   <p id="status" class="notice" role="status">目次から年間ファイルを選んでください。</p>
   <p id="empty-view" class="card" hidden>この月のデータがありません。目次からファイルを選んでください。営業とメンテには自動反映されます。</p>
   <section id="result" hidden>
@@ -253,7 +287,7 @@
       <div class="scroll"><table><thead><tr><th>担当</th><th>契約</th><th>戸建真水</th><th>キャンセル真水</th><th>差引</th></tr></thead><tbody id="snapshot-rows"></tbody></table></div>
       <p>メール添付の累計です。速報は確定売上に加算しません。「栃木PK」に営業明細、「栃木キャン」にキャンセル明細を転記し、売上を「実績」に集計します。</p>
       <h3>栃木PKの転記明細</h3>
-      <div class="scroll"><table><thead><tr><th>転記行</th><th>契約日</th><th>工事日</th><th>担当</th><th>エリア</th><th>転記先の列 × 数量</th></tr></thead><tbody id="tochigi-rows"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>転記行</th><th>契約日</th><th>工事日</th><th>担当</th><th>エリア</th><th>転記先の列 × 数量</th></tr></thead><tbody id="contract-rows"></tbody></table></div>
       <p>画面では顧客名、住所、電話番号を省略しています。確定.xlsxにはこれらの情報も含まれます。</p>
     </details>
   </section>
@@ -266,4 +300,4 @@
     <div class="archive-tools"><button type="button" id="backup">年度をZIPで保存</button><label class="restore-label">ZIPから復元<input type="file" id="restore" accept=".zip"></label></div>
     <p class="sub">月を選ぶと①営業・②確定の保管内容を確認できます。③年間は6月〜翌5月で共通です。ブラウザのデータを消す前にZIPで保存してください。ZIPには①と確認済みの②、③が入ります。自動作成分は書式と①から再作成します。</p>
   </details>
-</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261216-id1"></script></body></html>
+</main><script src="./jszip.min.js"></script><script src="../sidebar.js"></script><script>document.querySelector('.side-menu').insertBefore(document.querySelector('#file-imports'),document.querySelector('.side-menu small'));</script><script type="module" src="./app-20260930-1825.js?v=20261216-mobile1"></script></body></html>
